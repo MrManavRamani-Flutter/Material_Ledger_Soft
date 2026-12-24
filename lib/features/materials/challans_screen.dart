@@ -19,6 +19,7 @@ import '../../models/app_preferences.dart';
 import '../../providers/material_state.dart';
 import 'challan_details_screen.dart';
 import 'challan_form_screen.dart';
+import 'material_form_screen.dart';
 
 /// Modern responsive Challan Register with KPI cards, status tabs,
 /// Supplier/Category/Date filters, sorting, PDF/Excel export, and full CRUD.
@@ -37,6 +38,7 @@ class _ChallansScreenState extends State<ChallansScreen> {
   String _sortBy = 'newest';
   DateTimeRange? _dateRange;
   bool _showFilters = false;
+  bool _itemView = false;
   int _page = 1;
   int _rowsPerPage = 25;
 
@@ -262,7 +264,7 @@ class _ChallansScreenState extends State<ChallansScreen> {
                 ],
               ),
               const SizedBox(height: 10),
-              // 2nd Line: Status Filter Tabs
+              // 2nd Line: Status Filter Tabs + View Mode Toggle
               Wrap(
                 spacing: 10,
                 runSpacing: 8,
@@ -270,9 +272,27 @@ class _ChallansScreenState extends State<ChallansScreen> {
                 alignment: WrapAlignment.spaceBetween,
                 children: [
                   _buildStatusTabs(state, prefs, accent),
-                  Text(
-                    'Showing ${list.length} of ${state.challans.length} challans',
-                    style: TextStyle(fontSize: AppTheme.scaled(11, prefs, context), color: AppTheme.textSecondary(context, prefs), fontWeight: FontWeight.w600),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      SegmentedButton<bool>(
+                        segments: const [
+                          ButtonSegment(value: false, label: Text('Challan View')),
+                          ButtonSegment(value: true, label: Text('Item-wise View')),
+                        ],
+                        selected: {_itemView},
+                        onSelectionChanged: (v) => setState(() {
+                          _itemView = v.first;
+                          _page = 1;
+                        }),
+                      ),
+                      Text(
+                        'Showing ${list.length} of ${state.challans.length} challans',
+                        style: TextStyle(fontSize: AppTheme.scaled(11, prefs, context), color: AppTheme.textSecondary(context, prefs), fontWeight: FontWeight.w600),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -370,10 +390,10 @@ class _ChallansScreenState extends State<ChallansScreen> {
               ],
             ),
           ),
-        // KPI Summary Cards Strip
+        // KPI Summary Cards Strip (with consistent left/right margin)
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
           color: AppTheme.scaffoldBg(context, prefs),
           child: LayoutBuilder(
             builder: (ctx, c) {
@@ -402,102 +422,115 @@ class _ChallansScreenState extends State<ChallansScreen> {
             },
           ),
         ),
-        // Challan Excel Table
+        // Challan / Item-wise Excel Table with Left/Right Margin
         Expanded(
-          child: ExcelGridTable(
-            prefs: prefs,
-            emptyMessage: 'No challans match the active filters.',
-            columns: const [
-              ExcelColumn(label: AppStrings.colDate, flex: 9),
-              ExcelColumn(label: AppStrings.colChallan, flex: 8),
-              ExcelColumn(label: AppStrings.colSupplier, flex: 15),
-              ExcelColumn(label: AppStrings.colCategory, flex: 9),
-              ExcelColumn(label: 'Items & Products', flex: 19),
-              ExcelColumn(label: AppStrings.colAmount, flex: 9, align: TextAlign.right),
-              ExcelColumn(label: AppStrings.colPaid, flex: 8, align: TextAlign.right),
-              ExcelColumn(label: AppStrings.colDue, flex: 8, align: TextAlign.right),
-              ExcelColumn(label: AppStrings.colStatus, flex: 7, align: TextAlign.center),
-              ExcelColumn(label: AppStrings.colAction, flex: 8, align: TextAlign.center),
-            ],
-            rows: paged.map((ch) {
-              return [
-                Text(DateParseUtils.formatDmy(ch.date)),
-                InkWell(
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => ChallanDetailsScreen(challanNo: ch.challanNo, supplierName: ch.supplierName)),
-                  ),
-                  child: Text('#${ch.challanNo.isEmpty ? "-" : ch.challanNo}', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
-                ),
-                Text(ch.supplierName, style: const TextStyle(fontWeight: FontWeight.w600)),
-                Text(ch.categories.join(', '), style: TextStyle(fontSize: AppTheme.scaled(11, prefs, context))),
-                Text(
-                  '${ch.items.length} item(s): ${ch.productPreview}',
-                  style: TextStyle(fontSize: AppTheme.scaled(11, prefs, context), color: AppTheme.textSecondary(context, prefs)),
-                ),
-                Text('$cur${fmt.format(ch.totalAmount)}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                Text('$cur${fmt.format(ch.paidAmount)}', style: const TextStyle(color: AppTheme.successGreen)),
-                Text('$cur${fmt.format(ch.remainingAmount)}', style: const TextStyle(color: AppTheme.dangerRed)),
-                AppStatusBadge(status: ch.status, prefs: prefs),
-                Wrap(
-                  spacing: 2,
-                  runSpacing: 2,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    IconButton(
-                      tooltip: 'Update Challan',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                      icon: const Icon(Icons.edit_outlined, size: 15),
-                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChallanFormScreen(existing: ch))),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+            child: Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: AppTheme.cardBg(context, prefs),
+                borderRadius: BorderRadius.circular(prefs.borderRadius),
+                border: Border.all(color: AppTheme.border(context, prefs)),
+              ),
+              child: _itemView
+                  ? _buildItemWiseTable(context, state, prefs, accent, cur, allFilteredItems)
+                  : ExcelGridTable(
+                      prefs: prefs,
+                      emptyMessage: 'No challans match the active filters.',
+                      columns: const [
+                        ExcelColumn(label: AppStrings.colDate, flex: 9),
+                        ExcelColumn(label: AppStrings.colChallan, flex: 8),
+                        ExcelColumn(label: AppStrings.colSupplier, flex: 15),
+                        ExcelColumn(label: AppStrings.colCategory, flex: 9),
+                        ExcelColumn(label: 'Items & Products', flex: 19),
+                        ExcelColumn(label: AppStrings.colAmount, flex: 9, align: TextAlign.right),
+                        ExcelColumn(label: AppStrings.colPaid, flex: 8, align: TextAlign.right),
+                        ExcelColumn(label: AppStrings.colDue, flex: 8, align: TextAlign.right),
+                        ExcelColumn(label: AppStrings.colStatus, flex: 7, align: TextAlign.center),
+                        ExcelColumn(label: AppStrings.colAction, flex: 8, align: TextAlign.center),
+                      ],
+                      rows: paged.map((ch) {
+                        return [
+                          Text(DateParseUtils.formatDmy(ch.date)),
+                          InkWell(
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => ChallanDetailsScreen(challanNo: ch.challanNo, supplierName: ch.supplierName)),
+                            ),
+                            child: Text('#${ch.challanNo.isEmpty ? "-" : ch.challanNo}', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
+                          ),
+                          Text(ch.supplierName, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          Text(ch.categories.join(', '), style: TextStyle(fontSize: AppTheme.scaled(11, prefs, context))),
+                          Text(
+                            '${ch.items.length} item(s): ${ch.productPreview}',
+                            style: TextStyle(fontSize: AppTheme.scaled(11, prefs, context), color: AppTheme.textSecondary(context, prefs)),
+                          ),
+                          Text('$cur${fmt.format(ch.totalAmount)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                          Text('$cur${fmt.format(ch.paidAmount)}', style: const TextStyle(color: AppTheme.successGreen)),
+                          Text('$cur${fmt.format(ch.remainingAmount)}', style: const TextStyle(color: AppTheme.dangerRed)),
+                          AppStatusBadge(status: ch.status, prefs: prefs),
+                          Wrap(
+                            spacing: 2,
+                            runSpacing: 2,
+                            alignment: WrapAlignment.center,
+                            children: [
+                              IconButton(
+                                tooltip: 'Update Challan',
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                                icon: const Icon(Icons.edit_outlined, size: 15),
+                                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChallanFormScreen(existing: ch))),
+                              ),
+                              IconButton(
+                                tooltip: 'Manage Payment & Items',
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                                icon: Icon(Icons.payments_outlined, size: 15, color: accent),
+                                onPressed: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => ChallanDetailsScreen(challanNo: ch.challanNo, supplierName: ch.supplierName)),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: AppStrings.btnPdfPreview,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                                icon: const Icon(Icons.picture_as_pdf_rounded, size: 15),
+                                onPressed: () => MaterialPdfService.openPreviewDialog(
+                                  context,
+                                  title: 'Challan #${ch.challanNo}',
+                                  subtitle: 'Supplier: ${ch.supplierName}',
+                                  items: ch.items,
+                                  prefs: prefs,
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Delete Challan',
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                                icon: const Icon(Icons.delete_outline_rounded, size: 15, color: AppTheme.dangerRed),
+                                onPressed: () async {
+                                  final ok = await AppConfirmDialog.show(
+                                    context,
+                                    title: 'Delete Challan #${ch.challanNo}?',
+                                    message: 'Move all ${ch.items.length} item(s) of Challan #${ch.challanNo} (${ch.supplierName}) to Trash?',
+                                    confirmLabel: 'Delete',
+                                    confirmColor: AppTheme.dangerRed,
+                                    icon: Icons.delete_outline_rounded,
+                                    prefs: prefs,
+                                  );
+                                  if (!ok || !context.mounted) return;
+                                  await state.deleteChallan(challanNo: ch.challanNo, supplierName: ch.supplierName);
+                                  if (context.mounted) AppSnackBar.showInfo(context, message: 'Challan #${ch.challanNo} moved to Trash.');
+                                },
+                              ),
+                            ],
+                          ),
+                        ];
+                      }).toList(),
                     ),
-                    IconButton(
-                      tooltip: 'Manage Payment & Items',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                      icon: Icon(Icons.payments_outlined, size: 15, color: accent),
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => ChallanDetailsScreen(challanNo: ch.challanNo, supplierName: ch.supplierName)),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: AppStrings.btnPdfPreview,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                      icon: const Icon(Icons.picture_as_pdf_rounded, size: 15),
-                      onPressed: () => MaterialPdfService.openPreviewDialog(
-                        context,
-                        title: 'Challan #${ch.challanNo}',
-                        subtitle: 'Supplier: ${ch.supplierName}',
-                        items: ch.items,
-                        prefs: prefs,
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Delete Challan',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                      icon: const Icon(Icons.delete_outline_rounded, size: 15, color: AppTheme.dangerRed),
-                      onPressed: () async {
-                        final ok = await AppConfirmDialog.show(
-                          context,
-                          title: 'Delete Challan #${ch.challanNo}?',
-                          message: 'Move all ${ch.items.length} item(s) of Challan #${ch.challanNo} (${ch.supplierName}) to Trash?',
-                          confirmLabel: 'Delete',
-                          confirmColor: AppTheme.dangerRed,
-                          icon: Icons.delete_outline_rounded,
-                          prefs: prefs,
-                        );
-                        if (!ok || !context.mounted) return;
-                        await state.deleteChallan(challanNo: ch.challanNo, supplierName: ch.supplierName);
-                        if (context.mounted) AppSnackBar.showInfo(context, message: 'Challan #${ch.challanNo} moved to Trash.');
-                      },
-                    ),
-                  ],
-                ),
-              ];
-            }).toList(),
+            ),
           ),
         ),
         AppPaginationBar(
@@ -512,6 +545,96 @@ class _ChallansScreenState extends State<ChallansScreen> {
             _page = 1;
           }),
         ),
+      ],
+    );
+  }
+
+  Widget _buildItemWiseTable(
+    BuildContext context,
+    LedgerState state,
+    AppPreferences prefs,
+    Color accent,
+    String cur,
+    List<dynamic> items,
+  ) {
+    return ExcelGridTable(
+      prefs: prefs,
+      emptyMessage: AppStrings.msgNoData,
+      columns: const [
+        ExcelColumn(label: AppStrings.colDate, flex: 9),
+        ExcelColumn(label: AppStrings.colChallan, flex: 8),
+        ExcelColumn(label: AppStrings.colSupplier, flex: 14),
+        ExcelColumn(label: AppStrings.colCategory, flex: 8),
+        ExcelColumn(label: AppStrings.colProduct, flex: 18),
+        ExcelColumn(label: AppStrings.colQty, flex: 6, align: TextAlign.right),
+        ExcelColumn(label: AppStrings.colRate, flex: 7, align: TextAlign.right),
+        ExcelColumn(label: AppStrings.colAmount, flex: 9, align: TextAlign.right),
+        ExcelColumn(label: AppStrings.colPaid, flex: 7, align: TextAlign.right),
+        ExcelColumn(label: AppStrings.colDue, flex: 7, align: TextAlign.right),
+        ExcelColumn(label: AppStrings.colStatus, flex: 7, align: TextAlign.center),
+        ExcelColumn(label: AppStrings.colAction, flex: 7, align: TextAlign.center),
+      ],
+      rows: [
+        for (int idx = 0; idx < items.length; idx++)
+          () {
+            final m = items[idx];
+            final prev = idx > 0 ? items[idx - 1] : null;
+            final grouped = prev != null &&
+                m.challanNo.trim().isNotEmpty &&
+                DateParseUtils.dateOnly(prev.date) == DateParseUtils.dateOnly(m.date) &&
+                prev.challanNo.trim().toLowerCase() == m.challanNo.trim().toLowerCase() &&
+                prev.supplierName.trim().toLowerCase() == m.supplierName.trim().toLowerCase() &&
+                prev.category.trim().toLowerCase() == m.category.trim().toLowerCase();
+            return [
+              Text(grouped ? '' : DateParseUtils.formatDmy(m.date)),
+              grouped
+                  ? Text('↳', style: TextStyle(color: AppTheme.textSecondary(context, prefs)))
+                  : Text('#${m.challanNo.isEmpty ? "-" : m.challanNo}', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
+              Text(grouped ? '' : m.supplierName, style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text(grouped ? '' : m.category),
+              Text(m.productName, style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text('${m.qty}'),
+              Text('$cur${m.rate.toStringAsFixed(0)}'),
+              Text('$cur${m.amount.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text('$cur${m.paidAmount.toStringAsFixed(0)}', style: const TextStyle(color: AppTheme.successGreen)),
+              Text('$cur${m.remainingAmount.toStringAsFixed(0)}', style: const TextStyle(color: AppTheme.dangerRed)),
+              AppStatusBadge(status: m.paymentStatus, prefs: prefs),
+              Wrap(
+                spacing: 2,
+                runSpacing: 2,
+                alignment: WrapAlignment.center,
+                children: [
+                  IconButton(
+                    tooltip: 'Edit Item',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                    icon: const Icon(Icons.edit_outlined, size: 15),
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MaterialFormScreen(existing: m))),
+                  ),
+                  IconButton(
+                    tooltip: 'Delete Item',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                    icon: const Icon(Icons.delete_outline, size: 15, color: AppTheme.dangerRed),
+                    onPressed: () async {
+                      final ok = await AppConfirmDialog.show(
+                        context,
+                        title: 'Delete Material?',
+                        message: 'Move "${m.productName}" to Trash?',
+                        confirmLabel: 'Delete',
+                        confirmColor: AppTheme.dangerRed,
+                        icon: Icons.delete_outline_rounded,
+                        prefs: prefs,
+                      );
+                      if (!ok || !context.mounted) return;
+                      await state.deleteMaterial(m);
+                      if (context.mounted) AppSnackBar.showInfo(context, message: AppStrings.msgDeleted);
+                    },
+                  ),
+                ],
+              ),
+            ];
+          }(),
       ],
     );
   }

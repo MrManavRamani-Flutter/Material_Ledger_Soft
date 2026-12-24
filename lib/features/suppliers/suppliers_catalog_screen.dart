@@ -6,13 +6,16 @@ import '../../core/constants/app_strings.dart';
 import '../../core/export/material_pdf_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
+import '../../core/widgets/app_page_header.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/excel_grid_table.dart';
 import '../../providers/material_state.dart';
 import 'supplier_form_screen.dart';
 import 'supplier_product_batch_screen.dart';
+import 'supplier_products_screen.dart';
 
-/// Excel-format Suppliers & Product Catalog manager with dedicated multi-item entry screens.
+/// Suppliers & Supplier-Linked Product Catalog screen with proper margins.
+/// Click any supplier to manage their products; unlinked products are never shown.
 class SuppliersCatalogScreen extends StatefulWidget {
   const SuppliersCatalogScreen({super.key});
 
@@ -22,6 +25,13 @@ class SuppliersCatalogScreen extends StatefulWidget {
 
 class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
   int _tab = 0;
+  final _searchCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,46 +41,66 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
 
     return Column(
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-          decoration: BoxDecoration(
-            color: AppTheme.cardBg(context, prefs),
-            border: Border(bottom: BorderSide(color: AppTheme.border(context, prefs))),
-          ),
-          child: Row(
-            children: [
-              SegmentedButton<int>(
-                segments: [
-                  ButtonSegment(value: 0, label: Text('Suppliers (${state.suppliers.length})')),
-                  ButtonSegment(value: 1, label: Text('Product Catalog (${state.products.length})')),
-                ],
-                selected: {_tab},
-                onSelectionChanged: (v) => setState(() => _tab = v.first),
+        AppPageHeader(
+          title: 'Suppliers & Products',
+          subtitle: 'Click any supplier to view and manage their products',
+          icon: Icons.storefront_rounded,
+          prefs: prefs,
+          actions: [
+            SizedBox(
+              width: AppTheme.isCompactScreen(context) ? 180 : 220,
+              child: TextField(
+                controller: _searchCtrl,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: 'Search supplier or product...',
+                  prefixIcon: const Icon(Icons.search_rounded, size: 16),
+                  suffixIcon: _searchCtrl.text.isNotEmpty
+                      ? IconButton(icon: const Icon(Icons.close_rounded, size: 15), onPressed: () => setState(() => _searchCtrl.clear()))
+                      : null,
+                ),
               ),
-              const Spacer(),
-              OutlinedButton.icon(
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SupplierProductBatchScreen())),
-                icon: const Icon(Icons.playlist_add_rounded, size: 16),
-                label: const Text(AppStrings.btnAddSupplierProducts),
-              ),
-              const SizedBox(width: 8),
-              ElevatedButton.icon(
-                onPressed: () {
-                  if (_tab == 0) {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const SupplierFormScreen()));
-                  } else {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const SupplierProductBatchScreen()));
-                  }
-                },
-                icon: const Icon(Icons.add_rounded, size: 16),
-                label: Text(_tab == 0 ? AppStrings.btnAddSupplier : AppStrings.btnAddProduct),
-                style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
-              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SupplierProductBatchScreen())),
+              icon: const Icon(Icons.playlist_add_rounded, size: 16),
+              label: const Text('Add Products to Supplier'),
+            ),
+            ElevatedButton.icon(
+              onPressed: () {
+                if (_tab == 0) {
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const SupplierFormScreen()));
+                } else {
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const SupplierProductBatchScreen()));
+                }
+              },
+              icon: const Icon(Icons.add_rounded, size: 16),
+              label: Text(_tab == 0 ? 'Add Suppliers' : 'Add Supplier Product'),
+              style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
+            ),
+          ],
+          bottom: SegmentedButton<int>(
+            segments: [
+              ButtonSegment(value: 0, label: Text('Suppliers (${state.suppliers.length})')),
+              ButtonSegment(value: 1, label: Text('Supplier Products (${state.supplierProducts.length})')),
             ],
+            selected: {_tab},
+            onSelectionChanged: (v) => setState(() => _tab = v.first),
           ),
         ),
         Expanded(
-          child: _tab == 0 ? _buildSuppliersExcel(context, state, accent) : _buildProductsExcel(context, state, accent),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            child: Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: AppTheme.cardBg(context, prefs),
+                borderRadius: BorderRadius.circular(prefs.borderRadius),
+                border: Border.all(color: AppTheme.border(context, prefs)),
+              ),
+              child: _tab == 0 ? _buildSuppliersExcel(context, state, accent) : _buildSupplierProductsExcel(context, state, accent),
+            ),
+          ),
         ),
       ],
     );
@@ -78,26 +108,48 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
 
   Widget _buildSuppliersExcel(BuildContext context, LedgerState state, Color accent) {
     final prefs = state.prefs;
+    final q = _searchCtrl.text.trim().toLowerCase();
+    final list = state.suppliers.where((s) {
+      if (q.isEmpty) return true;
+      return s.name.toLowerCase().contains(q) || s.city.toLowerCase().contains(q) || s.phone.toLowerCase().contains(q);
+    }).toList();
+
     return ExcelGridTable(
       prefs: prefs,
       emptyMessage: 'No suppliers added yet.',
       columns: const [
-        ExcelColumn(label: AppStrings.colId, flex: 6),
-        ExcelColumn(label: AppStrings.colSupplier, flex: 22),
-        ExcelColumn(label: 'City', flex: 12),
-        ExcelColumn(label: 'Phone', flex: 14),
-        ExcelColumn(label: 'GSTIN', flex: 14),
-        ExcelColumn(label: AppStrings.colPaid, flex: 11, align: TextAlign.right),
-        ExcelColumn(label: AppStrings.colDue, flex: 11, align: TextAlign.right),
-        ExcelColumn(label: AppStrings.colAction, flex: 10, align: TextAlign.center),
+        ExcelColumn(label: AppStrings.colId, flex: 5),
+        ExcelColumn(label: AppStrings.colSupplier, flex: 21),
+        ExcelColumn(label: 'Products', flex: 9, align: TextAlign.center),
+        ExcelColumn(label: 'City', flex: 11),
+        ExcelColumn(label: 'Phone', flex: 13),
+        ExcelColumn(label: 'GSTIN', flex: 13),
+        ExcelColumn(label: AppStrings.colPaid, flex: 10, align: TextAlign.right),
+        ExcelColumn(label: AppStrings.colDue, flex: 10, align: TextAlign.right),
+        ExcelColumn(label: AppStrings.colAction, flex: 11, align: TextAlign.center),
       ],
-      rows: state.suppliers.map((s) {
+      rows: list.map((s) {
         final paid = state.supplierPaid(s.name);
         final due = state.supplierPending(s.name);
+        final prodCount = state.supplierProducts.where((sp) => sp.supplierName.toLowerCase() == s.name.toLowerCase()).length;
         final supItems = state.items.where((m) => m.supplierName.toLowerCase() == s.name.toLowerCase()).toList();
         return [
           Text('#${s.id ?? "-"}'),
-          Text(s.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+          InkWell(
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SupplierProductsScreen(supplier: s))),
+            child: Text(s.name, style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
+          ),
+          InkWell(
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SupplierProductsScreen(supplier: s))),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text('$prodCount items', style: TextStyle(fontWeight: FontWeight.bold, color: accent, fontSize: AppTheme.scaled(10.5, prefs, context))),
+            ),
+          ),
           Text(s.city.isEmpty ? '-' : s.city),
           Text(s.phone.isEmpty ? '-' : s.phone),
           Text(s.gstNo.isEmpty ? '-' : s.gstNo),
@@ -109,9 +161,17 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
             alignment: WrapAlignment.center,
             children: [
               IconButton(
+                tooltip: 'Manage Products',
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
+                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                icon: Icon(Icons.inventory_2_outlined, size: 15, color: accent),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SupplierProductsScreen(supplier: s))),
+              ),
+              IconButton(
+                tooltip: AppStrings.btnPdfPreview,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                icon: const Icon(Icons.picture_as_pdf_rounded, size: 15),
                 onPressed: supItems.isEmpty
                     ? null
                     : () => MaterialPdfService.openPreviewDialog(
@@ -123,15 +183,17 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
                         ),
               ),
               IconButton(
+                tooltip: 'Edit Supplier',
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                icon: const Icon(Icons.edit_outlined, size: 16),
+                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                icon: const Icon(Icons.edit_outlined, size: 15),
                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SupplierFormScreen(existing: s))),
               ),
               IconButton(
+                tooltip: 'Delete Supplier',
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                icon: const Icon(Icons.delete_outline, size: 16, color: AppTheme.dangerRed),
+                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                icon: const Icon(Icons.delete_outline, size: 15, color: AppTheme.dangerRed),
                 onPressed: () async {
                   if (s.id == null) return;
                   final ok = await AppConfirmDialog.show(
@@ -155,48 +217,58 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
     );
   }
 
-  Widget _buildProductsExcel(BuildContext context, LedgerState state, Color accent) {
+  Widget _buildSupplierProductsExcel(BuildContext context, LedgerState state, Color accent) {
     final prefs = state.prefs;
+    final q = _searchCtrl.text.trim().toLowerCase();
+    final list = state.supplierProducts.where((sp) {
+      if (sp.supplierName.trim().isEmpty) return false;
+      if (q.isEmpty) return true;
+      return sp.supplierName.toLowerCase().contains(q) || sp.productName.toLowerCase().contains(q) || sp.category.toLowerCase().contains(q);
+    }).toList();
+
     return ExcelGridTable(
       prefs: prefs,
-      emptyMessage: 'No products in catalog.',
+      emptyMessage: 'No supplier products added yet. Click a supplier to add their products.',
       columns: const [
         ExcelColumn(label: AppStrings.colId, flex: 6),
-        ExcelColumn(label: AppStrings.colCategory, flex: 12),
-        ExcelColumn(label: AppStrings.colProduct, flex: 26),
-        ExcelColumn(label: 'Unit', flex: 10),
-        ExcelColumn(label: 'MM', flex: 10, align: TextAlign.right),
-        ExcelColumn(label: 'Mtr', flex: 10, align: TextAlign.right),
-        ExcelColumn(label: 'Fixed Rate', flex: 14, align: TextAlign.right),
-        ExcelColumn(label: AppStrings.colAction, flex: 12, align: TextAlign.center),
+        ExcelColumn(label: AppStrings.colSupplier, flex: 18),
+        ExcelColumn(label: AppStrings.colCategory, flex: 11),
+        ExcelColumn(label: AppStrings.colProduct, flex: 23),
+        ExcelColumn(label: 'Unit', flex: 8),
+        ExcelColumn(label: 'MM', flex: 8, align: TextAlign.right),
+        ExcelColumn(label: 'Mtr', flex: 8, align: TextAlign.right),
+        ExcelColumn(label: 'Fixed Rate', flex: 11, align: TextAlign.right),
+        ExcelColumn(label: AppStrings.colAction, flex: 7, align: TextAlign.center),
       ],
-      rows: state.products.map((p) {
+      rows: list.map((sp) {
         return [
-          Text('#${p.id ?? "-"}'),
-          Text(p.category, style: TextStyle(color: accent, fontWeight: FontWeight.w600)),
-          Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-          Text(p.unit),
-          Text(p.defaultMm > 0 ? '${p.defaultMm}' : '-'),
-          Text(p.defaultMtr > 0 ? '${p.defaultMtr}' : '-'),
-          Text('₹${p.defaultRate.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text('#${sp.id ?? "-"}'),
+          Text(sp.supplierName, style: TextStyle(color: accent, fontWeight: FontWeight.w700)),
+          Text(sp.category, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(sp.productName, style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text(sp.unit),
+          Text(sp.mm > 0 ? '${sp.mm}' : '-'),
+          Text(sp.mtr > 0 ? '${sp.mtr}' : '-'),
+          Text('₹${sp.rate.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
           IconButton(
+            tooltip: 'Remove Product',
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-            icon: const Icon(Icons.delete_outline, size: 16, color: AppTheme.dangerRed),
+            constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+            icon: const Icon(Icons.delete_outline, size: 15, color: AppTheme.dangerRed),
             onPressed: () async {
-              if (p.id == null) return;
+              if (sp.id == null) return;
               final ok = await AppConfirmDialog.show(
                 context,
-                title: 'Delete Product?',
-                message: 'Remove "${p.name}" from the product catalog?',
+                title: 'Delete Supplier Product?',
+                message: 'Remove "${sp.productName}" from ${sp.supplierName}?',
                 confirmLabel: 'Delete',
                 confirmColor: AppTheme.dangerRed,
                 icon: Icons.delete_outline_rounded,
                 prefs: prefs,
               );
               if (!ok || !context.mounted) return;
-              await state.deleteProduct(p.id!);
-              if (context.mounted) AppSnackBar.showInfo(context, message: 'Product "${p.name}" deleted.');
+              await state.deleteSupplierProduct(sp.id!);
+              if (context.mounted) AppSnackBar.showInfo(context, message: 'Product "${sp.productName}" removed.');
             },
           ),
         ];

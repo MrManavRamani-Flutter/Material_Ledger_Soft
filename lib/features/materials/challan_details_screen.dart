@@ -117,31 +117,42 @@ class _ChallanDetailsScreenState extends State<ChallanDetailsScreen> {
               ],
             ),
           ),
-          // Items Table
+          // Items Table with Margin
           Expanded(
-            child: ExcelGridTable(
-              prefs: prefs,
-              emptyMessage: 'No items found in this challan.',
-              columns: const [
-                ExcelColumn(label: AppStrings.colDate, flex: 12),
-                ExcelColumn(label: AppStrings.colCategory, flex: 12),
-                ExcelColumn(label: AppStrings.colProduct, flex: 28),
-                ExcelColumn(label: AppStrings.colQty, flex: 10, align: TextAlign.right),
-                ExcelColumn(label: AppStrings.colRate, flex: 12, align: TextAlign.right),
-                ExcelColumn(label: AppStrings.colAmount, flex: 14, align: TextAlign.right),
-                ExcelColumn(label: AppStrings.colStatus, flex: 12, align: TextAlign.center),
-              ],
-              rows: items.map((item) {
-                return [
-                  Text(DateParseUtils.formatDmy(item.date)),
-                  Text(item.category),
-                  Text(item.productName, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  Text('${item.qty}'),
-                  Text('$cur${item.rate.toStringAsFixed(2)}'),
-                  Text('$cur${item.amount.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  AppStatusBadge(status: item.paymentStatus, prefs: prefs),
-                ];
-              }).toList(),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              child: Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: AppTheme.cardBg(context, prefs),
+                  borderRadius: BorderRadius.circular(prefs.borderRadius),
+                  border: Border.all(color: AppTheme.border(context, prefs)),
+                ),
+                child: ExcelGridTable(
+                  prefs: prefs,
+                  emptyMessage: 'No items found in this challan.',
+                  columns: const [
+                    ExcelColumn(label: AppStrings.colDate, flex: 12),
+                    ExcelColumn(label: AppStrings.colCategory, flex: 12),
+                    ExcelColumn(label: AppStrings.colProduct, flex: 28),
+                    ExcelColumn(label: AppStrings.colQty, flex: 10, align: TextAlign.right),
+                    ExcelColumn(label: AppStrings.colRate, flex: 12, align: TextAlign.right),
+                    ExcelColumn(label: AppStrings.colAmount, flex: 14, align: TextAlign.right),
+                    ExcelColumn(label: AppStrings.colStatus, flex: 12, align: TextAlign.center),
+                  ],
+                  rows: items.map((item) {
+                    return [
+                      Text(DateParseUtils.formatDmy(item.date)),
+                      Text(item.category),
+                      Text(item.productName, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      Text('${item.qty}'),
+                      Text('$cur${item.rate.toStringAsFixed(2)}'),
+                      Text('$cur${item.amount.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      AppStatusBadge(status: item.paymentStatus, prefs: prefs),
+                    ];
+                  }).toList(),
+                ),
+              ),
             ),
           ),
           // Bottom Payment Update Bar

@@ -4,8 +4,8 @@ import 'package:provider/provider.dart';
 import 'core/constants/app_strings.dart';
 import 'core/theme/app_theme.dart';
 import 'features/backup_restore/backup_restore_screen.dart';
+import 'features/materials/challan_form_screen.dart';
 import 'features/materials/challans_screen.dart';
-import 'features/materials/materials_sheet_screen.dart';
 import 'features/reports/pdf_reports_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/splash/splash_screen.dart';
@@ -70,8 +70,8 @@ class _MainShellState extends State<_MainShell> {
     final prefs = context.watch<LedgerState>().prefs;
     final accent = AppTheme.parseColor(prefs.accentColorHex);
     const pages = [
-      MaterialsSheetScreen(),
       ChallansScreen(),
+      ChallanFormScreen(isEmbeddedTab: true),
       SuppliersCatalogScreen(),
       PdfReportsScreen(),
       BackupRestoreScreen(),
@@ -113,8 +113,8 @@ class _MainShellState extends State<_MainShell> {
             ),
             selectedIconTheme: IconThemeData(color: accent),
             destinations: [
-              navItem(Icons.inventory_2_outlined, Icons.inventory_2_rounded, AppStrings.navAllMaterials),
-              navItem(Icons.receipt_long_outlined, Icons.receipt_long_rounded, AppStrings.navChallans),
+              navItem(Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Challans & Ledger'),
+              navItem(Icons.add_box_outlined, Icons.add_box_rounded, 'Add Challan'),
               navItem(Icons.storefront_outlined, Icons.storefront_rounded, AppStrings.navSuppliers),
               navItem(Icons.picture_as_pdf_outlined, Icons.picture_as_pdf_rounded, AppStrings.navPdfReports),
               navItem(Icons.backup_outlined, Icons.backup_rounded, AppStrings.navBackup),

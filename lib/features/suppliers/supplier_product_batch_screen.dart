@@ -26,9 +26,10 @@ class _SpRow {
   }
 }
 
-/// Dedicated Multi-Item Supplier Product Catalog entry screen (add multiple items in 1 screen).
+/// Multi-Item Supplier Product entry screen (always linked to a Supplier).
 class SupplierProductBatchScreen extends StatefulWidget {
-  const SupplierProductBatchScreen({super.key});
+  final String? lockedSupplier;
+  const SupplierProductBatchScreen({super.key, this.lockedSupplier});
 
   @override
   State<SupplierProductBatchScreen> createState() => _SupplierProductBatchScreenState();
@@ -43,7 +44,7 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
   void initState() {
     super.initState();
     final state = context.read<LedgerState>();
-    _supplier = state.activeSuppliers.firstOrNull?.name ?? '';
+    _supplier = widget.lockedSupplier ?? state.activeSuppliers.firstOrNull?.name ?? '';
   }
 
   @override
@@ -56,7 +57,7 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
 
   Future<void> _saveAll(LedgerState state) async {
     if (_supplier.isEmpty) {
-      AppSnackBar.showWarning(context, message: 'Select a Supplier.');
+      AppSnackBar.showWarning(context, message: 'Select a Supplier first.');
       return;
     }
     final valid = _rows.where((r) => r.nameCtrl.text.trim().isNotEmpty).toList();
@@ -92,7 +93,7 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
       }
       if (!mounted) return;
       Navigator.pop(context, true);
-      AppSnackBar.showSuccess(context, message: 'Added ${valid.length} catalog items for $_supplier.');
+      AppSnackBar.showSuccess(context, message: 'Added ${valid.length} product(s) for $_supplier.');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -104,15 +105,18 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
     final prefs = state.prefs;
     final accent = AppTheme.parseColor(prefs.accentColorHex);
     final suppliers = state.activeSuppliers.map((s) => s.name).toList();
+    if (_supplier.isNotEmpty && !suppliers.contains(_supplier)) suppliers.insert(0, _supplier);
 
     return Scaffold(
       backgroundColor: AppTheme.scaffoldBg(context, prefs),
       appBar: AppBar(
         backgroundColor: AppTheme.cardBg(context, prefs),
-        title: const Text('Multi-Item Supplier Product Entry'),
+        title: Text(widget.lockedSupplier != null
+            ? 'Add Products • ${widget.lockedSupplier}'
+            : 'Add Products for Supplier'),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 12),
+            padding: const EdgeInsets.only(right: 16),
             child: ElevatedButton.icon(
               onPressed: _saving ? null : () => _saveAll(state),
               icon: const Icon(Icons.save_rounded, size: 16),
@@ -122,85 +126,102 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
           ),
         ],
       ),
-      body: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(14),
-            color: AppTheme.cardBg(context, prefs),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 320,
-                  child: AppDropdown<String>(
-                    label: AppStrings.colSupplier,
-                    value: suppliers.contains(_supplier) ? _supplier : (suppliers.firstOrNull ?? ''),
-                    prefs: prefs,
-                    items: suppliers.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                    onChanged: (v) => setState(() => _supplier = v ?? _supplier),
-                  ),
-                ),
-                const Spacer(),
-                ElevatedButton.icon(
-                  onPressed: () => setState(() => _rows.add(_SpRow())),
-                  icon: const Icon(Icons.add_rounded, size: 16),
-                  label: const Text('Add Row'),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: ListView.builder(
+      body: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: Column(
+          children: [
+            Container(
               padding: const EdgeInsets.all(14),
-              itemCount: _rows.length,
-              itemBuilder: (_, idx) {
-                final r = _rows[idx];
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppTheme.cardBg(context, prefs),
-                    border: Border.all(color: AppTheme.border(context, prefs)),
-                    borderRadius: BorderRadius.circular(prefs.borderRadius),
+              decoration: BoxDecoration(
+                color: AppTheme.cardBg(context, prefs),
+                borderRadius: BorderRadius.circular(prefs.borderRadius),
+                border: Border.all(color: AppTheme.border(context, prefs)),
+              ),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 320,
+                    child: widget.lockedSupplier != null
+                        ? Text('Supplier: ${widget.lockedSupplier}', style: TextStyle(fontSize: AppTheme.scaled(14, prefs), fontWeight: FontWeight.w800, color: accent))
+                        : AppDropdown<String>(
+                            label: AppStrings.colSupplier,
+                            value: suppliers.contains(_supplier) ? _supplier : (suppliers.firstOrNull ?? ''),
+                            prefs: prefs,
+                            items: suppliers.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                            onChanged: (v) => setState(() => _supplier = v ?? _supplier),
+                          ),
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        flex: 14,
-                        child: DropdownButton<String>(
-                          value: r.category,
-                          isExpanded: true,
-                          underline: const SizedBox.shrink(),
-                          items: const [
-                            DropdownMenuItem(value: AppStrings.catSequence, child: Text(AppStrings.catSequence)),
-                            DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
-                            DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
-                          ],
-                          onChanged: (v) => setState(() => r.category = v ?? r.category),
-                        ),
-                      ),
-                      Expanded(flex: 28, child: _tf(r.nameCtrl, 'Product Name')),
-                      Expanded(flex: 12, child: _tf(r.rateCtrl, 'Fixed Rate (₹)')),
-                      Expanded(flex: 12, child: _tf(r.unitCtrl, 'Unit')),
-                      Expanded(flex: 10, child: _tf(r.mmCtrl, 'MM')),
-                      Expanded(flex: 10, child: _tf(r.mtrCtrl, 'Mtr')),
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline, color: AppTheme.dangerRed, size: 18),
-                        onPressed: _rows.length > 1 ? () => setState(() => _rows.removeAt(idx).dispose()) : null,
-                      ),
-                    ],
+                  const Spacer(),
+                  ElevatedButton.icon(
+                    onPressed: () => setState(() => _rows.add(_SpRow())),
+                    icon: const Icon(Icons.add_rounded, size: 16),
+                    label: const Text('Add Row'),
                   ),
-                );
-              },
+                ],
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 12),
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: AppTheme.cardBg(context, prefs),
+                  borderRadius: BorderRadius.circular(prefs.borderRadius),
+                  border: Border.all(color: AppTheme.border(context, prefs)),
+                ),
+                child: ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: _rows.length,
+                  itemBuilder: (_, idx) {
+                    final r = _rows[idx];
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceSubtle(context, prefs),
+                        border: Border.all(color: AppTheme.border(context, prefs)),
+                        borderRadius: BorderRadius.circular(prefs.borderRadius),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            flex: 14,
+                            child: DropdownButton<String>(
+                              value: r.category,
+                              isExpanded: true,
+                              underline: const SizedBox.shrink(),
+                              dropdownColor: AppTheme.cardBg(context, prefs),
+                              items: const [
+                                DropdownMenuItem(value: AppStrings.catSequence, child: Text(AppStrings.catSequence)),
+                                DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
+                                DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
+                              ],
+                              onChanged: (v) => setState(() => r.category = v ?? r.category),
+                            ),
+                          ),
+                          Expanded(flex: 28, child: _tf(r.nameCtrl, 'Product Name *')),
+                          Expanded(flex: 12, child: _tf(r.rateCtrl, 'Fixed Rate (₹)')),
+                          Expanded(flex: 12, child: _tf(r.unitCtrl, 'Unit')),
+                          Expanded(flex: 10, child: _tf(r.mmCtrl, 'MM')),
+                          Expanded(flex: 10, child: _tf(r.mtrCtrl, 'Mtr')),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline, color: AppTheme.dangerRed, size: 18),
+                            onPressed: _rows.length > 1 ? () => setState(() => _rows.removeAt(idx).dispose()) : null,
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _tf(TextEditingController c, String hint) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 5),
-        child: TextField(controller: c, decoration: InputDecoration(hintText: hint, isDense: true)),
+        child: TextField(controller: c, decoration: InputDecoration(hintText: hint)),
       );
 }
-

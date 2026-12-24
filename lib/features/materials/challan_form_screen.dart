@@ -59,7 +59,8 @@ class _ChallanItemDraft {
 /// live payment allocation, and confirmation prompt on updates.
 class ChallanFormScreen extends StatefulWidget {
   final ChallanSummary? existing;
-  const ChallanFormScreen({super.key, this.existing});
+  final bool isEmbeddedTab;
+  const ChallanFormScreen({super.key, this.existing, this.isEmbeddedTab = false});
 
   @override
   State<ChallanFormScreen> createState() => _ChallanFormScreenState();
@@ -120,16 +121,6 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
       row.mtrCtrl.text = sp.mtr > 0 ? '${sp.mtr}' : '';
       row.rateCtrl.text = sp.rate.toStringAsFixed(2);
       row.rateLocked = sp.mtr > 0;
-      setState(() {});
-      return;
-    }
-    final prod = state.products.where((p) => p.name.toLowerCase() == productName.toLowerCase()).firstOrNull;
-    if (prod != null) {
-      row.category = prod.category;
-      row.mmCtrl.text = prod.defaultMm > 0 ? '${prod.defaultMm}' : '';
-      row.mtrCtrl.text = prod.defaultMtr > 0 ? '${prod.defaultMtr}' : '';
-      row.rateCtrl.text = prod.defaultRate.toStringAsFixed(2);
-      row.rateLocked = prod.defaultMtr > 0;
       setState(() {});
     }
   }
@@ -194,7 +185,19 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
         items: entries,
       );
       if (!mounted) return;
-      Navigator.pop(context, true);
+      if (widget.isEmbeddedTab) {
+        _challanCtrl.clear();
+        _paidCtrl.text = '0';
+        for (final r in _rows) {
+          r.dispose();
+        }
+        _rows
+          ..clear()
+          ..add(_ChallanItemDraft(category: AppStrings.catSequence));
+        setState(() {});
+      } else {
+        Navigator.pop(context, true);
+      }
       AppSnackBar.showSuccess(
         context,
         message: _isEdit ? 'Challan #$challanNo updated.' : 'Challan #$challanNo saved.',
@@ -213,7 +216,13 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
     if (_supplier.isNotEmpty && !suppliers.contains(_supplier)) {
       suppliers.insert(0, _supplier);
     }
-    final productSuggestions = state.products.map((p) => p.name).toSet().toList()..sort();
+    // Strictly show only products linked to the selected supplier
+    final productSuggestions = state.supplierProducts
+        .where((sp) => _supplier.isNotEmpty && sp.supplierName.toLowerCase() == _supplier.toLowerCase())
+        .map((sp) => sp.productName)
+        .toSet()
+        .toList()
+      ..sort();
     final grandTotal = _rows.fold<double>(0.0, (s, r) => s + r.amount);
     final paidVal = (double.tryParse(_paidCtrl.text.trim()) ?? 0.0).clamp(0.0, grandTotal);
     final dueVal = (grandTotal - paidVal).clamp(0.0, double.infinity);
@@ -224,11 +233,12 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
     return Scaffold(
       backgroundColor: AppTheme.scaffoldBg(context, prefs),
       appBar: AppBar(
+        automaticallyImplyLeading: !widget.isEmbeddedTab,
         backgroundColor: AppTheme.cardBg(context, prefs),
         title: Text(_isEdit ? 'Update Challan #${widget.existing!.challanNo}' : 'Add New Challan'),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 12),
+            padding: const EdgeInsets.only(right: 16),
             child: ElevatedButton.icon(
               onPressed: _saving ? null : () => _save(state),
               icon: Icon(_isEdit ? Icons.save_as_rounded : Icons.save_rounded, size: 16),
@@ -238,8 +248,10 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
+      body: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        child: Column(
+          children: [
           // Challan Header Card
           Container(
             padding: const EdgeInsets.all(14),
@@ -451,11 +463,13 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                 const SizedBox(width: 12),
                 AppStatusBadge(status: liveStatus, prefs: prefs),
                 const Spacer(),
-                OutlinedButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: const Text(AppStrings.btnCancel),
-                ),
-                const SizedBox(width: 10),
+                if (!widget.isEmbeddedTab) ...[
+                  OutlinedButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text(AppStrings.btnCancel),
+                  ),
+                  const SizedBox(width: 10),
+                ],
                 ElevatedButton.icon(
                   onPressed: _saving ? null : () => _save(state),
                   icon: Icon(_isEdit ? Icons.save_as_rounded : Icons.save_rounded, size: 16),
@@ -466,6 +480,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }
