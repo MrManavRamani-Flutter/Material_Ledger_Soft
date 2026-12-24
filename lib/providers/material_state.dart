@@ -1,0 +1,175 @@
+import 'package:flutter/material.dart';
+import '../core/database/app_database.dart';
+import '../core/database/backup_restore_service.dart';
+import '../models/app_preferences.dart';
+import '../models/material_entry.dart';
+import '../models/material_product.dart';
+import '../models/supplier_model.dart';
+import '../models/supplier_product.dart';
+
+/// Aggregated Challan summary grouped by (challanNo, supplierName).
+class ChallanSummary {
+  final String challanNo;
+  final String supplierName;
+  final DateTime date;
+  final List<MaterialEntry> items;
+
+  const ChallanSummary({
+    required this.challanNo,
+    required this.supplierName,
+    required this.date,
+    required this.items,
+  });
+
+  double get totalAmount => items.fold(0.0, (s, i) => s + i.amount);
+  double get paidAmount => items.fold(0.0, (s, i) => s + i.paidAmount);
+  double get remainingAmount => (totalAmount - paidAmount).clamp(0.0, double.infinity);
+  String get status => MaterialEntry.deriveStatus(totalAmount, paidAmount);
+}
+
+class LedgerState extends ChangeNotifier {
+  final AppDatabase _db;
+  late final BackupRestoreService _backup = BackupRestoreService(_db);
+
+  LedgerState({AppDatabase? db}) : _db = db ?? AppDatabase.instance;
+
+  bool _isReady = false;
+  List<MaterialEntry> _items = [];
+  List<MaterialProduct> _products = [];
+  List<SupplierModel> _suppliers = [];
+  List<SupplierProductModel> _supplierProducts = [];
+  List<Map<String, dynamic>> _trash = [];
+  AppPreferences _prefs = const AppPreferences();
+
+  bool get isReady => _isReady;
+  List<MaterialEntry> get items => _items;
+  List<MaterialProduct> get products => _products;
+  List<SupplierModel> get suppliers => _suppliers;
+  List<SupplierModel> get activeSuppliers => _suppliers.where((s) => s.isActive).toList();
+  List<SupplierProductModel> get supplierProducts => _supplierProducts;
+  List<Map<String, dynamic>> get trash => _trash;
+  AppPreferences get prefs => _prefs;
+  BackupRestoreService get backupService => _backup;
+
+  Future<void> initialize() async {
+    await _db.seedRealDataIfEmpty((json) => _backup.restoreFromJson(json));
+    await reloadAll();
+    _isReady = true;
+    notifyListeners();
+  }
+
+  Future<void> reloadAll() async {
+    _items = await _db.getMaterials();
+    _products = await _db.getProducts();
+    _suppliers = await _db.getSuppliers();
+    _supplierProducts = await _db.getSupplierProducts();
+    _trash = await _db.getTrashItems();
+    _prefs = await _db.getPreferences();
+    notifyListeners();
+  }
+
+  double get totalSpend => _items.fold(0.0, (s, i) => s + i.amount);
+  double get totalPaid => _items.fold(0.0, (s, i) => s + i.paidAmount);
+  double get totalPending => _items.fold(0.0, (s, i) => s + i.remainingAmount);
+
+  double supplierPaid(String supplierName) => _items
+      .where((i) => i.supplierName.toLowerCase() == supplierName.toLowerCase())
+      .fold(0.0, (s, i) => s + i.paidAmount);
+
+  double supplierPending(String supplierName) => _items
+      .where((i) => i.supplierName.toLowerCase() == supplierName.toLowerCase())
+      .fold(0.0, (s, i) => s + i.remainingAmount);
+
+  List<ChallanSummary> get challans {
+    final map = <String, List<MaterialEntry>>{};
+    for (final item in _items) {
+      final key = '${item.challanNo.trim().toLowerCase()}|${item.supplierName.trim().toLowerCase()}';
+      map.putIfAbsent(key, () => []).add(item);
+    }
+    final list = map.values.map((group) {
+      group.sort((a, b) => (a.id ?? 0).compareTo(b.id ?? 0));
+      return ChallanSummary(
+        challanNo: group.first.challanNo,
+        supplierName: group.first.supplierName,
+        date: group.first.date,
+        items: group,
+      );
+    }).toList();
+    list.sort((a, b) => b.date.compareTo(a.date));
+    return list;
+  }
+
+  Future<void> saveMaterial(MaterialEntry entry) async {
+    await _db.saveMaterial(entry);
+    await reloadAll();
+  }
+
+  Future<void> deleteMaterial(MaterialEntry entry) async {
+    await _db.deleteMaterial(entry);
+    await reloadAll();
+  }
+
+  Future<void> recordChallanPayment({
+    required String challanNo,
+    required String supplierName,
+    required double paymentAmount,
+    required DateTime paymentDate,
+    String notes = '',
+  }) async {
+    await _db.recordChallanPayment(
+      challanNo: challanNo,
+      supplierName: supplierName,
+      paymentAmount: paymentAmount,
+      paymentDate: paymentDate,
+      notes: notes,
+    );
+    await reloadAll();
+  }
+
+  Future<int> saveProduct(MaterialProduct p) async {
+    final id = await _db.saveProduct(p);
+    await reloadAll();
+    return id;
+  }
+
+  Future<void> deleteProduct(int id) async {
+    await _db.deleteProduct(id);
+    await reloadAll();
+  }
+
+  Future<void> saveSupplier(SupplierModel s) async {
+    await _db.saveSupplier(s);
+    await reloadAll();
+  }
+
+  Future<void> deleteSupplier(int id) async {
+    await _db.deleteSupplier(id);
+    await reloadAll();
+  }
+
+  Future<void> saveSupplierProduct(SupplierProductModel sp) async {
+    await _db.saveSupplierProduct(sp);
+    await reloadAll();
+  }
+
+  Future<void> deleteSupplierProduct(int id) async {
+    await _db.deleteSupplierProduct(id);
+    await reloadAll();
+  }
+
+  Future<void> restoreFromTrash(int trashId) async {
+    await _db.restoreTrashItem(trashId);
+    await reloadAll();
+  }
+
+  Future<void> updatePreferences(AppPreferences next) async {
+    _prefs = next;
+    notifyListeners();
+    await _db.savePreferences(next);
+  }
+
+  Future<void> restoreBackupJson(String json, {required bool merge}) async {
+    await _backup.restoreFromJson(json, merge: merge);
+    await reloadAll();
+  }
+}

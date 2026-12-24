@@ -1,0 +1,269 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/constants/app_strings.dart';
+import '../../core/database/backup_restore_service.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_snack_bar.dart';
+import '../../core/widgets/excel_grid_table.dart';
+import '../../providers/material_state.dart';
+
+/// Full-screen Backup, Restore (.json & old .db), and Soft Trash recovery dashboard.
+class BackupRestoreScreen extends StatefulWidget {
+  const BackupRestoreScreen({super.key});
+
+  @override
+  State<BackupRestoreScreen> createState() => _BackupRestoreScreenState();
+}
+
+class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
+  String? _pendingJson;
+  BackupPreview? _preview;
+  String _selectedName = '';
+  bool _busy = false;
+
+  Future<void> _export(LedgerState state) async {
+    setState(() => _busy = true);
+    try {
+      final jsonStr = await state.backupService.exportBackupJson();
+      final bytes = utf8.encode(jsonStr);
+      final stamp = DateFormat('dd-MMM-yyyy_HH-mm-ss').format(DateTime.now());
+      final uri = await FilePicker.saveFile(
+        dialogTitle: 'Save Material Ledger Backup',
+        fileName: 'MaterialLedger_Backup_$stamp.json',
+        bytes: bytes,
+      );
+      if (uri != null && mounted) AppSnackBar.showSuccess(context, message: 'Backup saved: ${uri.toFilePath()}');
+    } catch (e) {
+      if (mounted) AppSnackBar.showError(context, message: 'Backup failed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _pickFile(LedgerState state) async {
+    setState(() => _busy = true);
+    try {
+      final picked = await FilePicker.pickFile(
+        dialogTitle: AppStrings.btnChooseRestore,
+        type: FileType.custom,
+        allowedExtensions: ['json', 'txt', 'db'],
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      final isSqlite = bytes.length >= 15 && ascii.decode(bytes.sublist(0, 15), allowInvalid: true) == 'SQLite format 3';
+      final String content;
+      if (picked.name.toLowerCase().endsWith('.db') || isSqlite) {
+        final tmpDir = await getTemporaryDirectory();
+        final tmp = File('${tmpDir.path}${Platform.pathSeparator}mat_legacy_${DateTime.now().millisecondsSinceEpoch}.db');
+        try {
+          await tmp.writeAsBytes(bytes, flush: true);
+          content = await state.backupService.convertSqliteFileToJson(tmp.path);
+        } finally {
+          if (await tmp.exists()) await tmp.delete();
+        }
+      } else {
+        content = utf8.decode(bytes);
+      }
+      final preview = state.backupService.verifyIntegrity(content);
+      if (!preview.isValid) {
+        if (mounted) AppSnackBar.showError(context, message: preview.error);
+        return;
+      }
+      if (!mounted) return;
+      setState(() {
+        _pendingJson = content;
+        _preview = preview;
+        _selectedName = picked.name;
+      });
+      AppSnackBar.showSuccess(context, message: 'Verified "${picked.name}" (${preview.materialCount} materials).');
+    } catch (e) {
+      if (mounted) AppSnackBar.showError(context, message: 'Invalid backup: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _restore(LedgerState state, {required bool merge}) async {
+    if (_pendingJson == null) return;
+    setState(() => _busy = true);
+    try {
+      await state.restoreBackupJson(_pendingJson!, merge: merge);
+      if (mounted) AppSnackBar.showSuccess(context, message: AppStrings.msgRestored);
+    } catch (e) {
+      if (mounted) AppSnackBar.showError(context, message: 'Restore failed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<LedgerState>();
+    final prefs = state.prefs;
+    final accent = AppTheme.parseColor(prefs.accentColorHex);
+
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Top Live Database Status Banner
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            decoration: BoxDecoration(
+              color: AppTheme.cardBg(context, prefs),
+              borderRadius: BorderRadius.circular(prefs.borderRadius),
+              border: Border.all(color: AppTheme.border(context, prefs)),
+            ),
+            child: Wrap(
+              spacing: 24,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('Database & Backup Center', style: TextStyle(fontSize: AppTheme.scaled(17, prefs), fontWeight: FontWeight.w800)),
+                Text('Materials: ${state.items.length}', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
+                Text('Suppliers: ${state.suppliers.length}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text('Catalog Products: ${state.products.length}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text('Trash: ${state.trash.length}', style: const TextStyle(fontWeight: FontWeight.bold)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          // Full-Width 2-Column Export / Restore Row
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _card(
+                  context,
+                  prefs,
+                  title: 'Export Material Backup (.json)',
+                  subtitle: 'Creates a portable JSON snapshot of all Materials, Suppliers, Catalog & Theme Settings.',
+                  child: ElevatedButton.icon(
+                    onPressed: _busy ? null : () => _export(state),
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    label: const Text(AppStrings.btnCreateBackup),
+                    style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: _card(
+                  context,
+                  prefs,
+                  title: 'Import / Restore (.json or Old .db)',
+                  subtitle: 'Supports Material Ledger JSON and legacy All Over Task .json / .db SQLite files.',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _busy ? null : () => _pickFile(state),
+                        icon: const Icon(Icons.upload_file_rounded, size: 18),
+                        label: const Text(AppStrings.btnChooseRestore),
+                      ),
+                      if (_preview != null) ...[
+                        const SizedBox(height: 10),
+                        Text('File: $_selectedName (${_preview!.version})', style: const TextStyle(fontWeight: FontWeight.bold)),
+                        Text('Items: ${_preview!.materialCount} • Suppliers: ${_preview!.supplierCount} • Products: ${_preview!.productCount}'),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 10,
+                          children: [
+                            ElevatedButton(
+                              onPressed: _busy ? null : () => _restore(state, merge: true),
+                              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.tealAccent, foregroundColor: Colors.white),
+                              child: const Text('Smart Merge'),
+                            ),
+                            ElevatedButton(
+                              onPressed: _busy ? null : () => _restore(state, merge: false),
+                              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.dangerRed, foregroundColor: Colors.white),
+                              child: const Text('Full Overwrite'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          // Full-Width Trash Excel Table
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                color: AppTheme.cardBg(context, prefs),
+                borderRadius: BorderRadius.circular(prefs.borderRadius),
+                border: Border.all(color: AppTheme.border(context, prefs)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Text('Soft-Deleted Trash (${state.trash.length})', style: TextStyle(fontSize: AppTheme.scaled(15, prefs), fontWeight: FontWeight.w800)),
+                  ),
+                  Expanded(
+                    child: ExcelGridTable(
+                      prefs: prefs,
+                      emptyMessage: 'Trash is empty.',
+                      columns: const [
+                        ExcelColumn(label: AppStrings.colId, flex: 8),
+                        ExcelColumn(label: 'Deleted Record', flex: 52),
+                        ExcelColumn(label: 'Deleted At', flex: 25),
+                        ExcelColumn(label: AppStrings.colAction, flex: 15, align: TextAlign.center),
+                      ],
+                      rows: state.trash.map((t) {
+                        return [
+                          Text('#${t['id'] ?? "-"}'),
+                          Text((t['title'] ?? '').toString(), overflow: TextOverflow.ellipsis),
+                          Text((t['deleted_at'] ?? '').toString(), overflow: TextOverflow.ellipsis),
+                          TextButton(
+                            onPressed: () async {
+                              final id = (t['id'] as num?)?.toInt();
+                              if (id != null) await state.restoreFromTrash(id);
+                            },
+                            child: const Text('Restore'),
+                          ),
+                        ];
+                      }).toList(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _card(BuildContext context, dynamic prefs, {required String title, required String subtitle, required Widget child}) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppTheme.cardBg(context, prefs),
+        borderRadius: BorderRadius.circular(prefs.borderRadius),
+        border: Border.all(color: AppTheme.border(context, prefs)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: TextStyle(fontSize: AppTheme.scaled(16, prefs), fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text(subtitle, style: TextStyle(fontSize: AppTheme.scaled(12, prefs), color: AppTheme.textSecondary(context, prefs))),
+          const SizedBox(height: 14),
+          child,
+        ],
+      ),
+    );
+  }
+}
