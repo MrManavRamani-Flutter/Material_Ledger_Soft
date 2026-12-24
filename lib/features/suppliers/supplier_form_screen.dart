@@ -5,9 +5,12 @@ import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_snack_bar.dart';
+import '../../core/widgets/app_stat_chip.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../models/supplier_model.dart';
 import '../../providers/material_state.dart';
+import 'supplier_product_batch_screen.dart';
+import 'supplier_products_screen.dart';
 
 class _SupplierDraftRow {
   final nameCtrl = TextEditingController();
@@ -25,7 +28,7 @@ class _SupplierDraftRow {
   }
 }
 
-/// Full-screen Batch Add Suppliers (multiple at once) or Edit Single Supplier.
+/// Full-screen Batch Add Suppliers or Edit Single Supplier with linked products overview.
 class SupplierFormScreen extends StatefulWidget {
   final SupplierModel? existing;
   const SupplierFormScreen({super.key, this.existing});
@@ -35,14 +38,12 @@ class SupplierFormScreen extends StatefulWidget {
 }
 
 class _SupplierFormScreenState extends State<SupplierFormScreen> {
-  // Single edit controllers
   late final TextEditingController _nameCtrl;
   late final TextEditingController _phoneCtrl;
   late final TextEditingController _cityCtrl;
   late final TextEditingController _gstCtrl;
   late final TextEditingController _notesCtrl;
 
-  // Batch add rows
   final List<_SupplierDraftRow> _rows = [_SupplierDraftRow(), _SupplierDraftRow(), _SupplierDraftRow()];
   bool _saving = false;
 
@@ -155,85 +156,189 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
 
     return Scaffold(
       backgroundColor: AppTheme.scaffoldBg(context, prefs),
-      appBar: AppBar(
-        backgroundColor: AppTheme.cardBg(context, prefs),
-        title: Text(_isEdit ? 'Edit Supplier • ${widget.existing!.name}' : 'Add Suppliers (Multi-Row Batch)'),
-        actions: [
-          if (!_isEdit)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: OutlinedButton.icon(
-                onPressed: () => setState(() => _rows.add(_SupplierDraftRow())),
-                icon: const Icon(Icons.add_rounded, size: 16),
-                label: const Text('Add Row'),
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: ElevatedButton.icon(
-              onPressed: _saving ? null : () => _isEdit ? _saveEdit(state) : _saveBatch(state),
-              icon: const Icon(Icons.save_rounded, size: 16),
-              label: Text(_isEdit ? AppStrings.btnUpdate : AppStrings.btnSaveAll),
-              style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
-            ),
-          ),
-        ],
-      ),
       body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-        child: _isEdit ? _buildEditForm(context, prefs, accent, state) : _buildBatchForm(context, prefs, accent),
-      ),
-    );
-  }
-
-  Widget _buildEditForm(BuildContext context, dynamic prefs, Color accent, LedgerState state) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 880),
-        child: Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            color: AppTheme.cardBg(context, prefs),
-            borderRadius: BorderRadius.circular(prefs.borderRadius),
-            border: Border.all(color: AppTheme.border(context, prefs)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Wrap(
-                spacing: 14,
-                runSpacing: 14,
-                children: [
-                  SizedBox(width: 340, child: AppTextField(label: 'Supplier / Party Name *', controller: _nameCtrl, prefs: prefs)),
-                  SizedBox(width: 220, child: AppTextField(label: 'Phone', controller: _phoneCtrl, prefs: prefs)),
-                  SizedBox(width: 220, child: AppTextField(label: 'City', controller: _cityCtrl, prefs: prefs)),
-                  SizedBox(width: 240, child: AppTextField(label: 'GSTIN', controller: _gstCtrl, prefs: prefs)),
-                  SizedBox(width: 540, child: AppTextField(label: 'Notes', controller: _notesCtrl, prefs: prefs)),
-                ],
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Clean Single Header Bar (no duplicate AppBar buttons)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: AppTheme.cardBg(context, prefs),
+                borderRadius: BorderRadius.circular(prefs.borderRadius),
+                border: Border.all(color: AppTheme.border(context, prefs)),
               ),
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
                 children: [
-                  OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text(AppStrings.btnCancel)),
-                  const SizedBox(width: 10),
-                  ElevatedButton.icon(
-                    onPressed: _saving ? null : () => _saveEdit(state),
-                    icon: const Icon(Icons.save_rounded, size: 16),
-                    label: const Text(AppStrings.btnUpdate),
-                    style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Back',
+                        onPressed: () => Navigator.pop(context, false),
+                        icon: const Icon(Icons.arrow_back_rounded, size: 19),
+                      ),
+                      const SizedBox(width: 4),
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(Icons.storefront_rounded, size: 18, color: accent),
+                      ),
+                      const SizedBox(width: 10),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _isEdit ? 'Edit Supplier • ${widget.existing!.name}' : 'Add Suppliers (Multi-Row Batch)',
+                            style: TextStyle(fontSize: AppTheme.scaled(15.5, prefs, context), fontWeight: FontWeight.w800),
+                          ),
+                          Text(
+                            _isEdit ? 'Update supplier contact, GSTIN, and notes' : 'Add one or more suppliers together',
+                            style: TextStyle(fontSize: AppTheme.scaled(11, prefs, context), color: AppTheme.textSecondary(context, prefs)),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (!_isEdit)
+                        OutlinedButton.icon(
+                          onPressed: () => setState(() => _rows.add(_SupplierDraftRow())),
+                          icon: const Icon(Icons.add_rounded, size: 16),
+                          label: const Text('Add Row'),
+                        ),
+                      OutlinedButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text(AppStrings.btnCancel),
+                      ),
+                      ElevatedButton.icon(
+                        onPressed: _saving ? null : () => _isEdit ? _saveEdit(state) : _saveBatch(state),
+                        icon: const Icon(Icons.save_rounded, size: 16),
+                        label: Text(_isEdit ? AppStrings.btnUpdate : AppStrings.btnSaveAll),
+                        style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 14),
+            Expanded(
+              child: _isEdit ? _buildEditBody(context, prefs, accent, state) : _buildBatchBody(context, prefs, accent),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildBatchForm(BuildContext context, dynamic prefs, Color accent) {
+  Widget _buildEditBody(BuildContext context, dynamic prefs, Color accent, LedgerState state) {
+    final linked = state.supplierProducts
+        .where((sp) => sp.supplierName.trim().toLowerCase() == widget.existing!.name.trim().toLowerCase())
+        .toList();
+
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: AppTheme.cardBg(context, prefs),
+              borderRadius: BorderRadius.circular(prefs.borderRadius),
+              border: Border.all(color: AppTheme.border(context, prefs)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Supplier Information', style: TextStyle(fontSize: AppTheme.scaled(13.5, prefs, context), fontWeight: FontWeight.w800, color: accent)),
+                const SizedBox(height: 14),
+                LayoutBuilder(
+                  builder: (ctx, c) {
+                    final twoCol = c.maxWidth >= 640;
+                    final fieldW = twoCol ? (c.maxWidth - 14) / 2 : c.maxWidth;
+                    return Wrap(
+                      spacing: 14,
+                      runSpacing: 14,
+                      children: [
+                        SizedBox(width: fieldW, child: AppTextField(label: 'Supplier / Party Name *', controller: _nameCtrl, prefs: prefs)),
+                        SizedBox(width: fieldW, child: AppTextField(label: 'Phone', controller: _phoneCtrl, prefs: prefs)),
+                        SizedBox(width: fieldW, child: AppTextField(label: 'City', controller: _cityCtrl, prefs: prefs)),
+                        SizedBox(width: fieldW, child: AppTextField(label: 'GSTIN', controller: _gstCtrl, prefs: prefs)),
+                        SizedBox(width: c.maxWidth, child: AppTextField(label: 'Notes', controller: _notesCtrl, prefs: prefs)),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: AppTheme.cardBg(context, prefs),
+              borderRadius: BorderRadius.circular(prefs.borderRadius),
+              border: Border.all(color: AppTheme.border(context, prefs)),
+            ),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.inventory_2_outlined, size: 17, color: accent),
+                    const SizedBox(width: 8),
+                    Text('Linked Products', style: TextStyle(fontSize: AppTheme.scaled(13.5, prefs, context), fontWeight: FontWeight.w800)),
+                    const SizedBox(width: 10),
+                    AppStatChip(label: 'Count', value: '${linked.length}', color: accent, prefs: prefs),
+                  ],
+                ),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => SupplierProductsScreen(supplier: widget.existing!)),
+                      ),
+                      icon: const Icon(Icons.list_alt_rounded, size: 16),
+                      label: const Text('Manage Supplier Products'),
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => SupplierProductBatchScreen(lockedSupplier: widget.existing!.name)),
+                      ),
+                      icon: const Icon(Icons.add_rounded, size: 16),
+                      label: const Text('Add Products'),
+                      style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBatchBody(BuildContext context, dynamic prefs, Color accent) {
     return Container(
       decoration: BoxDecoration(
         color: AppTheme.cardBg(context, prefs),
@@ -257,7 +362,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                 Expanded(flex: 15, child: Text('City', style: TextStyle(fontWeight: FontWeight.bold))),
                 Expanded(flex: 17, child: Text('GSTIN', style: TextStyle(fontWeight: FontWeight.bold))),
                 Expanded(flex: 22, child: Text('Notes', style: TextStyle(fontWeight: FontWeight.bold))),
-                SizedBox(width: 44, child: Text('Del', style: TextStyle(fontWeight: FontWeight.bold))),
+                SizedBox(width: 44, child: Text('Del', style: TextStyle(fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
               ],
             ),
           ),
@@ -267,8 +372,14 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
               itemCount: _rows.length,
               itemBuilder: (_, idx) {
                 final r = _rows[idx];
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surfaceSubtle(context, prefs).withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(prefs.borderRadius),
+                    border: Border.all(color: AppTheme.border(context, prefs)),
+                  ),
                   child: Row(
                     children: [
                       SizedBox(width: 34, child: Text('${idx + 1}', style: TextStyle(color: AppTheme.textSecondary(context, prefs), fontWeight: FontWeight.bold))),

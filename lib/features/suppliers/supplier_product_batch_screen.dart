@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_dropdown.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../models/material_product.dart';
@@ -10,12 +11,26 @@ import '../../models/supplier_product.dart';
 import '../../providers/material_state.dart';
 
 class _SpRow {
-  String category = AppStrings.catSequence;
+  final int? existingId;
+  final int? existingProductId;
+  String category;
   final nameCtrl = TextEditingController();
   final rateCtrl = TextEditingController();
   final unitCtrl = TextEditingController(text: 'firka');
   final mmCtrl = TextEditingController();
   final mtrCtrl = TextEditingController();
+
+  _SpRow({this.existingId, this.existingProductId, this.category = AppStrings.catSequence});
+
+  factory _SpRow.fromExisting(SupplierProductModel sp) {
+    final r = _SpRow(existingId: sp.id, existingProductId: sp.productId, category: sp.category);
+    r.nameCtrl.text = sp.productName;
+    r.rateCtrl.text = sp.rate.toStringAsFixed(2);
+    r.unitCtrl.text = sp.unit;
+    r.mmCtrl.text = sp.mm > 0 ? '${sp.mm}' : '';
+    r.mtrCtrl.text = sp.mtr > 0 ? '${sp.mtr}' : '';
+    return r;
+  }
 
   void dispose() {
     nameCtrl.dispose();
@@ -26,10 +41,11 @@ class _SpRow {
   }
 }
 
-/// Multi-Item Supplier Product entry screen (always linked to a Supplier).
+/// Multi-Item Add / Single Edit Supplier Product screen (always linked to a Supplier).
 class SupplierProductBatchScreen extends StatefulWidget {
   final String? lockedSupplier;
-  const SupplierProductBatchScreen({super.key, this.lockedSupplier});
+  final SupplierProductModel? existingProduct;
+  const SupplierProductBatchScreen({super.key, this.lockedSupplier, this.existingProduct});
 
   @override
   State<SupplierProductBatchScreen> createState() => _SupplierProductBatchScreenState();
@@ -37,14 +53,22 @@ class SupplierProductBatchScreen extends StatefulWidget {
 
 class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen> {
   String _supplier = '';
-  final List<_SpRow> _rows = [_SpRow(), _SpRow(), _SpRow()];
+  final List<_SpRow> _rows = [];
   bool _saving = false;
+
+  bool get _isEdit => widget.existingProduct != null;
 
   @override
   void initState() {
     super.initState();
     final state = context.read<LedgerState>();
-    _supplier = widget.lockedSupplier ?? state.activeSuppliers.firstOrNull?.name ?? '';
+    if (widget.existingProduct != null) {
+      _supplier = widget.existingProduct!.supplierName;
+      _rows.add(_SpRow.fromExisting(widget.existingProduct!));
+    } else {
+      _supplier = widget.lockedSupplier ?? state.activeSuppliers.firstOrNull?.name ?? '';
+      _rows.addAll([_SpRow(), _SpRow(), _SpRow()]);
+    }
   }
 
   @override
@@ -65,6 +89,18 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
       AppSnackBar.showWarning(context, message: 'Enter at least one Product Name.');
       return;
     }
+    if (_isEdit) {
+      final ok = await AppConfirmDialog.show(
+        context,
+        title: 'Confirm Product Update?',
+        message: 'Update "${valid.first.nameCtrl.text.trim()}" for $_supplier?',
+        confirmLabel: AppStrings.btnUpdate,
+        icon: Icons.edit_rounded,
+        prefs: state.prefs,
+      );
+      if (!ok || !mounted) return;
+    }
+
     setState(() => _saving = true);
     try {
       for (final r in valid) {
@@ -73,6 +109,7 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
         final mtr = double.tryParse(r.mtrCtrl.text.trim()) ?? 0.0;
         final unit = r.unitCtrl.text.trim().isEmpty ? 'pcs' : r.unitCtrl.text.trim();
         final prodId = await state.saveProduct(MaterialProduct(
+          id: r.existingProductId,
           name: r.nameCtrl.text.trim(),
           category: r.category,
           defaultRate: rate,
@@ -81,6 +118,7 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
           defaultMtr: mtr,
         ));
         await state.saveSupplierProduct(SupplierProductModel(
+          id: r.existingId,
           supplierName: _supplier,
           productId: prodId,
           productName: r.nameCtrl.text.trim(),
@@ -93,7 +131,10 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
       }
       if (!mounted) return;
       Navigator.pop(context, true);
-      AppSnackBar.showSuccess(context, message: 'Added ${valid.length} product(s) for $_supplier.');
+      AppSnackBar.showSuccess(
+        context,
+        message: _isEdit ? 'Product updated for $_supplier.' : 'Added ${valid.length} product(s) for $_supplier.',
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -109,58 +150,90 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
 
     return Scaffold(
       backgroundColor: AppTheme.scaffoldBg(context, prefs),
-      appBar: AppBar(
-        backgroundColor: AppTheme.cardBg(context, prefs),
-        title: Text(widget.lockedSupplier != null
-            ? 'Add Products • ${widget.lockedSupplier}'
-            : 'Add Products for Supplier'),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: ElevatedButton.icon(
-              onPressed: _saving ? null : () => _saveAll(state),
-              icon: const Icon(Icons.save_rounded, size: 16),
-              label: const Text(AppStrings.btnSaveAll),
-              style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
-            ),
-          ),
-        ],
-      ),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Column(
           children: [
+            // Single Clean Header Bar
             Container(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 color: AppTheme.cardBg(context, prefs),
                 borderRadius: BorderRadius.circular(prefs.borderRadius),
                 border: Border.all(color: AppTheme.border(context, prefs)),
               ),
-              child: Row(
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
                 children: [
-                  SizedBox(
-                    width: 320,
-                    child: widget.lockedSupplier != null
-                        ? Text('Supplier: ${widget.lockedSupplier}', style: TextStyle(fontSize: AppTheme.scaled(14, prefs), fontWeight: FontWeight.w800, color: accent))
-                        : AppDropdown<String>(
-                            label: AppStrings.colSupplier,
-                            value: suppliers.contains(_supplier) ? _supplier : (suppliers.firstOrNull ?? ''),
-                            prefs: prefs,
-                            items: suppliers.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                            onChanged: (v) => setState(() => _supplier = v ?? _supplier),
-                          ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Back',
+                        onPressed: () => Navigator.pop(context, false),
+                        icon: const Icon(Icons.arrow_back_rounded, size: 19),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        _isEdit
+                            ? 'Edit Product • $_supplier'
+                            : (widget.lockedSupplier != null ? 'Add Products • ${widget.lockedSupplier}' : 'Add Products for Supplier'),
+                        style: TextStyle(fontSize: AppTheme.scaled(15, prefs, context), fontWeight: FontWeight.w800),
+                      ),
+                    ],
                   ),
-                  const Spacer(),
-                  ElevatedButton.icon(
-                    onPressed: () => setState(() => _rows.add(_SpRow())),
-                    icon: const Icon(Icons.add_rounded, size: 16),
-                    label: const Text('Add Row'),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      if (!_isEdit)
+                        OutlinedButton.icon(
+                          onPressed: () => setState(() => _rows.add(_SpRow())),
+                          icon: const Icon(Icons.add_rounded, size: 16),
+                          label: const Text('Add Row'),
+                        ),
+                      OutlinedButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text(AppStrings.btnCancel),
+                      ),
+                      ElevatedButton.icon(
+                        onPressed: _saving ? null : () => _saveAll(state),
+                        icon: const Icon(Icons.save_rounded, size: 16),
+                        label: Text(_isEdit ? AppStrings.btnUpdate : AppStrings.btnSaveAll),
+                        style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 12),
+            // Supplier Selector
+            if (!_isEdit)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppTheme.cardBg(context, prefs),
+                  borderRadius: BorderRadius.circular(prefs.borderRadius),
+                  border: Border.all(color: AppTheme.border(context, prefs)),
+                ),
+                child: SizedBox(
+                  width: 320,
+                  child: widget.lockedSupplier != null
+                      ? Text('Supplier: ${widget.lockedSupplier}', style: TextStyle(fontSize: AppTheme.scaled(14, prefs, context), fontWeight: FontWeight.w800, color: accent))
+                      : AppDropdown<String>(
+                          label: AppStrings.colSupplier,
+                          value: suppliers.contains(_supplier) ? _supplier : (suppliers.firstOrNull ?? ''),
+                          prefs: prefs,
+                          items: suppliers.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                          onChanged: (v) => setState(() => _supplier = v ?? _supplier),
+                        ),
+                ),
+              ),
+            if (!_isEdit) const SizedBox(height: 12),
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
@@ -168,49 +241,80 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
                   borderRadius: BorderRadius.circular(prefs.borderRadius),
                   border: Border.all(color: AppTheme.border(context, prefs)),
                 ),
-                child: ListView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: _rows.length,
-                  itemBuilder: (_, idx) {
-                    final r = _rows[idx];
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.all(8),
+                child: Column(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                       decoration: BoxDecoration(
                         color: AppTheme.surfaceSubtle(context, prefs),
-                        border: Border.all(color: AppTheme.border(context, prefs)),
-                        borderRadius: BorderRadius.circular(prefs.borderRadius),
+                        borderRadius: BorderRadius.vertical(top: Radius.circular(prefs.borderRadius)),
+                        border: Border(bottom: BorderSide(color: AppTheme.border(context, prefs))),
                       ),
-                      child: Row(
+                      child: const Row(
                         children: [
-                          Expanded(
-                            flex: 14,
-                            child: DropdownButton<String>(
-                              value: r.category,
-                              isExpanded: true,
-                              underline: const SizedBox.shrink(),
-                              dropdownColor: AppTheme.cardBg(context, prefs),
-                              items: const [
-                                DropdownMenuItem(value: AppStrings.catSequence, child: Text(AppStrings.catSequence)),
-                                DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
-                                DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
-                              ],
-                              onChanged: (v) => setState(() => r.category = v ?? r.category),
-                            ),
-                          ),
-                          Expanded(flex: 28, child: _tf(r.nameCtrl, 'Product Name *')),
-                          Expanded(flex: 12, child: _tf(r.rateCtrl, 'Fixed Rate (₹)')),
-                          Expanded(flex: 12, child: _tf(r.unitCtrl, 'Unit')),
-                          Expanded(flex: 10, child: _tf(r.mmCtrl, 'MM')),
-                          Expanded(flex: 10, child: _tf(r.mtrCtrl, 'Mtr')),
-                          IconButton(
-                            icon: const Icon(Icons.delete_outline, color: AppTheme.dangerRed, size: 18),
-                            onPressed: _rows.length > 1 ? () => setState(() => _rows.removeAt(idx).dispose()) : null,
-                          ),
+                          Expanded(flex: 14, child: Text('Category', style: TextStyle(fontWeight: FontWeight.bold))),
+                          Expanded(flex: 28, child: Text('Product Name *', style: TextStyle(fontWeight: FontWeight.bold))),
+                          Expanded(flex: 12, child: Text('Fixed Rate (₹)', style: TextStyle(fontWeight: FontWeight.bold))),
+                          Expanded(flex: 12, child: Text('Unit', style: TextStyle(fontWeight: FontWeight.bold))),
+                          Expanded(flex: 10, child: Text('MM', style: TextStyle(fontWeight: FontWeight.bold))),
+                          Expanded(flex: 10, child: Text('Mtr', style: TextStyle(fontWeight: FontWeight.bold))),
+                          SizedBox(width: 40, child: Text('Del', style: TextStyle(fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
                         ],
                       ),
-                    );
-                  },
+                    ),
+                    Expanded(
+                      child: ListView.builder(
+                        padding: const EdgeInsets.all(12),
+                        itemCount: _rows.length,
+                        itemBuilder: (_, idx) {
+                          final r = _rows[idx];
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: AppTheme.surfaceSubtle(context, prefs).withValues(alpha: 0.55),
+                              border: Border.all(color: AppTheme.border(context, prefs)),
+                              borderRadius: BorderRadius.circular(prefs.borderRadius),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  flex: 14,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                                    child: DropdownButtonFormField<String>(
+                                      initialValue: r.category,
+                                      isExpanded: true,
+                                      dropdownColor: AppTheme.cardBg(context, prefs),
+                                      decoration: const InputDecoration(isDense: true),
+                                      items: const [
+                                        DropdownMenuItem(value: AppStrings.catSequence, child: Text(AppStrings.catSequence)),
+                                        DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
+                                        DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
+                                      ],
+                                      onChanged: (v) => setState(() => r.category = v ?? r.category),
+                                    ),
+                                  ),
+                                ),
+                                Expanded(flex: 28, child: _tf(r.nameCtrl, 'Product Name *')),
+                                Expanded(flex: 12, child: _tf(r.rateCtrl, 'Fixed Rate (₹)')),
+                                Expanded(flex: 12, child: _tf(r.unitCtrl, 'Unit')),
+                                Expanded(flex: 10, child: _tf(r.mmCtrl, 'MM')),
+                                Expanded(flex: 10, child: _tf(r.mtrCtrl, 'Mtr')),
+                                SizedBox(
+                                  width: 40,
+                                  child: IconButton(
+                                    icon: const Icon(Icons.delete_outline, color: AppTheme.dangerRed, size: 18),
+                                    onPressed: (_isEdit || _rows.length <= 1) ? null : () => setState(() => _rows.removeAt(idx).dispose()),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

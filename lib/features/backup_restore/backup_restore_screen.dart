@@ -222,28 +222,90 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.all(14),
-                    child: Text('Soft-Deleted Trash (${state.trash.length})', style: TextStyle(fontSize: AppTheme.scaled(15, prefs), fontWeight: FontWeight.w800)),
+                    child: Row(
+                      children: [
+                        Text('Soft-Deleted Trash (${state.trash.length})', style: TextStyle(fontSize: AppTheme.scaled(15, prefs), fontWeight: FontWeight.w800)),
+                        const Spacer(),
+                        if (state.trash.isNotEmpty)
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final ok = await AppConfirmDialog.show(
+                                context,
+                                title: 'Empty Trash?',
+                                message: 'Permanently delete all ${state.trash.length} item(s) in Trash? This cannot be undone.',
+                                confirmLabel: 'Empty Trash',
+                                confirmColor: AppTheme.dangerRed,
+                                icon: Icons.delete_forever_rounded,
+                                prefs: prefs,
+                              );
+                              if (!ok || !context.mounted) return;
+                              await state.emptyTrash();
+                              if (context.mounted) AppSnackBar.showInfo(context, message: 'Trash emptied.');
+                            },
+                            icon: const Icon(Icons.delete_forever_rounded, size: 16, color: AppTheme.dangerRed),
+                            label: const Text('Empty Trash', style: TextStyle(color: AppTheme.dangerRed)),
+                          ),
+                      ],
+                    ),
                   ),
                   Expanded(
                     child: ExcelGridTable(
                       prefs: prefs,
                       emptyMessage: 'Trash is empty.',
                       columns: const [
-                        ExcelColumn(label: AppStrings.colId, flex: 8),
-                        ExcelColumn(label: 'Deleted Record', flex: 52),
-                        ExcelColumn(label: 'Deleted At', flex: 25),
-                        ExcelColumn(label: AppStrings.colAction, flex: 15, align: TextAlign.center),
+                        ExcelColumn(label: AppStrings.colId, flex: 7),
+                        ExcelColumn(label: 'Deleted Record', flex: 50),
+                        ExcelColumn(label: 'Deleted At', flex: 23),
+                        ExcelColumn(label: AppStrings.colAction, flex: 20, align: TextAlign.center),
                       ],
                       rows: state.trash.map((t) {
                         return [
                           Text('#${t.id ?? "-"}'),
-                          Text(t.title, overflow: TextOverflow.ellipsis),
-                          Text(DateFormat('dd-MM-yyyy HH:mm').format(t.deletedAt), overflow: TextOverflow.ellipsis),
-                          TextButton(
-                            onPressed: () async {
-                              if (t.id != null) await state.restoreFromTrash(t.id!);
-                            },
-                            child: const Text('Restore'),
+                          Text(t.title),
+                          Text(DateFormat('dd-MM-yyyy HH:mm').format(t.deletedAt)),
+                          Wrap(
+                            spacing: 6,
+                            alignment: WrapAlignment.center,
+                            children: [
+                              TextButton(
+                                onPressed: () async {
+                                  if (t.id == null) return;
+                                  final ok = await AppConfirmDialog.show(
+                                    context,
+                                    title: 'Restore Record?',
+                                    message: 'Restore "${t.title}" back to your active ledger?',
+                                    confirmLabel: 'Restore',
+                                    icon: Icons.restore_rounded,
+                                    prefs: prefs,
+                                  );
+                                  if (!ok || !context.mounted) return;
+                                  await state.restoreFromTrash(t.id!);
+                                  if (context.mounted) AppSnackBar.showSuccess(context, message: 'Record restored.');
+                                },
+                                child: const Text('Restore'),
+                              ),
+                              IconButton(
+                                tooltip: 'Delete Permanently',
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                                icon: const Icon(Icons.delete_forever_outlined, size: 16, color: AppTheme.dangerRed),
+                                onPressed: () async {
+                                  if (t.id == null) return;
+                                  final ok = await AppConfirmDialog.show(
+                                    context,
+                                    title: 'Delete Permanently?',
+                                    message: 'Permanently delete "${t.title}"? This cannot be undone.',
+                                    confirmLabel: 'Delete',
+                                    confirmColor: AppTheme.dangerRed,
+                                    icon: Icons.delete_forever_rounded,
+                                    prefs: prefs,
+                                  );
+                                  if (!ok || !context.mounted) return;
+                                  await state.deleteTrashItem(t.id!);
+                                  if (context.mounted) AppSnackBar.showInfo(context, message: 'Permanently deleted.');
+                                },
+                              ),
+                            ],
                           ),
                         ];
                       }).toList(),

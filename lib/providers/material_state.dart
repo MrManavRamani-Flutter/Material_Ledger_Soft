@@ -167,6 +167,16 @@ class LedgerState extends ChangeNotifier {
     await reloadAll();
   }
 
+  Future<void> deleteTrashItem(int trashId) async {
+    await _db.deleteTrashItem(trashId);
+    await reloadAll();
+  }
+
+  Future<void> emptyTrash() async {
+    await _db.emptyTrash();
+    await reloadAll();
+  }
+
   Future<void> updatePreferences(AppPreferences next) async {
     _prefs = next;
     notifyListeners();

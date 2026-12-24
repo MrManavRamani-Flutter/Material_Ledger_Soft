@@ -13,6 +13,7 @@ import '../../core/widgets/app_status_badge.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../models/material_entry.dart';
 import '../../providers/material_state.dart';
+import '../suppliers/supplier_product_batch_screen.dart';
 
 class _ChallanItemDraft {
   String category;
@@ -55,8 +56,8 @@ class _ChallanItemDraft {
   }
 }
 
-/// Full-screen Add / Update Challan editor with multi-item table, auto-suggest rates,
-/// live payment allocation, and confirmation prompt on updates.
+/// Full-screen Add / Update Challan workspace with structured cards,
+/// supplier-linked product auto-suggest, live payment allocation, and update confirmation.
 class ChallanFormScreen extends StatefulWidget {
   final ChallanSummary? existing;
   final bool isEmbeddedTab;
@@ -144,7 +145,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
       final ok = await AppConfirmDialog.show(
         context,
         title: 'Confirm Challan Update?',
-        message: 'Update Challan #$challanNo ($_supplier) with ${validRows.length} item(s) totaling ₹${totalAll.toStringAsFixed(2)}?',
+        message: 'Update Challan #$challanNo ($_supplier) with ${validRows.length} item(s) totaling ${state.prefs.currencySymbol}${totalAll.toStringAsFixed(2)}?',
         confirmLabel: AppStrings.btnUpdate,
         icon: Icons.edit_rounded,
         prefs: state.prefs,
@@ -216,13 +217,13 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
     if (_supplier.isNotEmpty && !suppliers.contains(_supplier)) {
       suppliers.insert(0, _supplier);
     }
-    // Strictly show only products linked to the selected supplier
     final productSuggestions = state.supplierProducts
         .where((sp) => _supplier.isNotEmpty && sp.supplierName.toLowerCase() == _supplier.toLowerCase())
         .map((sp) => sp.productName)
         .toSet()
         .toList()
       ..sort();
+
     final grandTotal = _rows.fold<double>(0.0, (s, r) => s + r.amount);
     final paidVal = (double.tryParse(_paidCtrl.text.trim()) ?? 0.0).clamp(0.0, grandTotal);
     final dueVal = (grandTotal - paidVal).clamp(0.0, double.infinity);
@@ -232,255 +233,350 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
 
     return Scaffold(
       backgroundColor: AppTheme.scaffoldBg(context, prefs),
-      appBar: AppBar(
-        automaticallyImplyLeading: !widget.isEmbeddedTab,
-        backgroundColor: AppTheme.cardBg(context, prefs),
-        title: Text(_isEdit ? 'Update Challan #${widget.existing!.challanNo}' : 'Add New Challan'),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: ElevatedButton.icon(
-              onPressed: _saving ? null : () => _save(state),
-              icon: Icon(_isEdit ? Icons.save_as_rounded : Icons.save_rounded, size: 16),
-              label: Text(_isEdit ? '${AppStrings.btnUpdate} Challan' : '${AppStrings.btnSave} Challan'),
-              style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
-            ),
-          ),
-        ],
-      ),
       body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-          // Challan Header Card
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppTheme.cardBg(context, prefs),
-              border: Border(bottom: BorderSide(color: AppTheme.border(context, prefs))),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final p = await showDatePicker(
-                      context: context,
-                      initialDate: _date,
-                      firstDate: DateTime(2015),
-                      lastDate: DateTime(2050),
-                    );
-                    if (p != null && mounted) setState(() => _date = p);
-                  },
-                  icon: const Icon(Icons.calendar_today_rounded, size: 15),
-                  label: Text(DateParseUtils.formatDmy(_date)),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 2,
-                  child: AppDropdown<String>(
-                    label: AppStrings.colSupplier,
-                    value: suppliers.contains(_supplier) ? _supplier : '',
-                    prefs: prefs,
-                    items: [
-                      const DropdownMenuItem(value: '', child: Text('Direct / No Supplier')),
-                      ...suppliers.map((s) => DropdownMenuItem(value: s, child: Text(s))),
-                    ],
-                    onChanged: (v) => setState(() => _supplier = v ?? ''),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(child: AppTextField(label: AppStrings.colChallan, controller: _challanCtrl, prefs: prefs, hintText: 'e.g. 1662')),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: AppTextField(
-                    label: 'Challan Paid ($cur)',
-                    controller: _paidCtrl,
-                    prefs: prefs,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                ElevatedButton.icon(
-                  onPressed: () => setState(() => _rows.add(_ChallanItemDraft(category: _rows.lastOrNull?.category ?? AppStrings.catSequence))),
-                  icon: const Icon(Icons.add_rounded, size: 16),
-                  label: const Text('Add Item Row'),
-                ),
-              ],
-            ),
-          ),
-          // Table Header
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppTheme.surfaceSubtle(context, prefs),
-              border: Border(bottom: BorderSide(color: AppTheme.border(context, prefs))),
-            ),
-            child: const Row(
-              children: [
-                Expanded(flex: 12, child: Text('Category', style: TextStyle(fontWeight: FontWeight.bold))),
-                Expanded(flex: 22, child: Text('Product (Auto-Suggest)', style: TextStyle(fontWeight: FontWeight.bold))),
-                Expanded(flex: 12, child: Text('Type / Color', style: TextStyle(fontWeight: FontWeight.bold))),
-                Expanded(flex: 8, child: Text('MM', style: TextStyle(fontWeight: FontWeight.bold))),
-                Expanded(flex: 8, child: Text('Mtr', style: TextStyle(fontWeight: FontWeight.bold))),
-                Expanded(flex: 9, child: Text('Qty', style: TextStyle(fontWeight: FontWeight.bold))),
-                Expanded(flex: 12, child: Text('Rate', style: TextStyle(fontWeight: FontWeight.bold))),
-                Expanded(flex: 10, child: Text('Amount', style: TextStyle(fontWeight: FontWeight.bold))),
-                Expanded(flex: 7, child: Text('Action', style: TextStyle(fontWeight: FontWeight.bold))),
-              ],
-            ),
-          ),
-          // Item Rows
-          Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              itemCount: _rows.length,
-              itemBuilder: (_, idx) {
-                final r = _rows[idx];
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 6),
-                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-                  decoration: BoxDecoration(
-                    color: AppTheme.cardBg(context, prefs),
-                    border: Border.all(color: AppTheme.border(context, prefs)),
-                    borderRadius: BorderRadius.circular(prefs.borderRadius),
-                  ),
-                  child: Row(
+            // Top Title Bar
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: AppTheme.cardBg(context, prefs),
+                borderRadius: BorderRadius.circular(prefs.borderRadius),
+                border: Border.all(color: AppTheme.border(context, prefs)),
+              ),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Expanded(
-                        flex: 12,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: DropdownButton<String>(
-                            value: r.category,
-                            isExpanded: true,
-                            underline: const SizedBox.shrink(),
-                            dropdownColor: AppTheme.cardBg(context, prefs),
-                            items: const [
-                              DropdownMenuItem(value: AppStrings.catSequence, child: Text(AppStrings.catSequence)),
-                              DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
-                              DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
-                            ],
-                            onChanged: (v) => setState(() => r.category = v ?? r.category),
+                      if (!widget.isEmbeddedTab) ...[
+                        IconButton(
+                          tooltip: 'Back',
+                          onPressed: () => Navigator.pop(context, false),
+                          icon: const Icon(Icons.arrow_back_rounded, size: 19),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(_isEdit ? Icons.edit_document : Icons.post_add_rounded, size: 18, color: accent),
+                      ),
+                      const SizedBox(width: 10),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _isEdit ? 'Update Challan #${widget.existing!.challanNo}' : 'Add New Challan',
+                            style: TextStyle(fontSize: AppTheme.scaled(15.5, prefs, context), fontWeight: FontWeight.w800),
                           ),
-                        ),
-                      ),
-                      Expanded(
-                        flex: 22,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: Autocomplete<String>(
-                            optionsBuilder: (tv) {
-                              final q = tv.text.trim().toLowerCase();
-                              if (q.isEmpty) return productSuggestions;
-                              return productSuggestions.where((p) => p.toLowerCase().contains(q));
-                            },
-                            onSelected: (sel) {
-                              r.productCtrl.text = sel;
-                              _applyProductSuggestion(r, sel, state);
-                            },
-                            fieldViewBuilder: (ctx, ctrl, fn, onSubmit) {
-                              if (ctrl.text != r.productCtrl.text) ctrl.text = r.productCtrl.text;
-                              return TextField(
-                                controller: ctrl,
-                                focusNode: fn,
-                                onChanged: (v) => r.productCtrl.text = v,
-                                decoration: const InputDecoration(hintText: 'Product name...'),
-                              );
-                            },
+                          Text(
+                            _supplier.isEmpty
+                                ? 'Select a supplier to load their linked products'
+                                : 'Linked products for $_supplier: ${productSuggestions.length}',
+                            style: TextStyle(fontSize: AppTheme.scaled(11, prefs, context), color: AppTheme.textSecondary(context, prefs)),
                           ),
-                        ),
-                      ),
-                      Expanded(flex: 12, child: _cellField(r.typeCtrl, 'Type')),
-                      Expanded(flex: 8, child: _cellField(r.mmCtrl, 'mm', onChanged: (_) => setState(() {}))),
-                      Expanded(flex: 8, child: _cellField(r.mtrCtrl, 'mtr', onChanged: (_) => setState(() {}))),
-                      Expanded(flex: 9, child: _cellField(r.qtyCtrl, 'Qty', onChanged: (_) => setState(() {}))),
-                      Expanded(
-                        flex: 12,
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: _cellField(
-                                r.rateCtrl,
-                                'Rate',
-                                readOnly: r.rateLocked,
-                                onChanged: (_) => setState(() {}),
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: r.rateLocked ? 'Rate Locked' : 'Lock Rate',
-                              icon: Icon(r.rateLocked ? Icons.lock_rounded : Icons.lock_open_rounded, size: 15, color: r.rateLocked ? accent : null),
-                              onPressed: () => setState(() => r.rateLocked = !r.rateLocked),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Expanded(
-                        flex: 10,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: Text('$cur${r.amount.toStringAsFixed(2)}', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
-                        ),
-                      ),
-                      Expanded(
-                        flex: 7,
-                        child: IconButton(
-                          tooltip: 'Remove Row',
-                          icon: const Icon(Icons.delete_outline_rounded, size: 17, color: AppTheme.dangerRed),
-                          onPressed: _rows.length <= 1
-                              ? null
-                              : () => setState(() {
-                                    r.dispose();
-                                    _rows.removeAt(idx);
-                                  }),
-                        ),
+                        ],
                       ),
                     ],
                   ),
-                );
-              },
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (_supplier.isNotEmpty)
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => SupplierProductBatchScreen(lockedSupplier: _supplier)),
+                          ),
+                          icon: const Icon(Icons.playlist_add_rounded, size: 16),
+                          label: const Text('Add Supplier Products'),
+                        ),
+                      if (!widget.isEmbeddedTab)
+                        OutlinedButton(
+                          onPressed: () => Navigator.pop(context, false),
+                          child: const Text(AppStrings.btnCancel),
+                        ),
+                      ElevatedButton.icon(
+                        onPressed: _saving ? null : () => _save(state),
+                        icon: Icon(_isEdit ? Icons.save_as_rounded : Icons.save_rounded, size: 16),
+                        label: Text(_isEdit ? '${AppStrings.btnUpdate} Challan' : '${AppStrings.btnSave} Challan'),
+                        style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-          // Live Footer Summary
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppTheme.cardBg(context, prefs),
-              border: Border(top: BorderSide(color: AppTheme.border(context, prefs))),
+            const SizedBox(height: 12),
+            // Challan Metadata Card
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppTheme.cardBg(context, prefs),
+                borderRadius: BorderRadius.circular(prefs.borderRadius),
+                border: Border.all(color: AppTheme.border(context, prefs)),
+              ),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.end,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Challan Date', style: TextStyle(fontSize: AppTheme.scaled(11.5, prefs, context), fontWeight: FontWeight.w600, color: AppTheme.textSecondary(context, prefs))),
+                      const SizedBox(height: 5),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final p = await showDatePicker(
+                            context: context,
+                            initialDate: _date,
+                            firstDate: DateTime(2015),
+                            lastDate: DateTime(2050),
+                          );
+                          if (p != null && mounted) setState(() => _date = p);
+                        },
+                        icon: const Icon(Icons.calendar_today_rounded, size: 15),
+                        label: Text(DateParseUtils.formatDmy(_date)),
+                      ),
+                    ],
+                  ),
+                  SizedBox(
+                    width: 280,
+                    child: AppDropdown<String>(
+                      label: AppStrings.colSupplier,
+                      value: suppliers.contains(_supplier) ? _supplier : '',
+                      prefs: prefs,
+                      items: [
+                        const DropdownMenuItem(value: '', child: Text('Direct / No Supplier')),
+                        ...suppliers.map((s) => DropdownMenuItem(value: s, child: Text(s))),
+                      ],
+                      onChanged: (v) => setState(() => _supplier = v ?? ''),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 170,
+                    child: AppTextField(label: 'Challan No *', controller: _challanCtrl, prefs: prefs, hintText: 'e.g. 1662'),
+                  ),
+                  SizedBox(
+                    width: 170,
+                    child: AppTextField(
+                      label: 'Paid Amount ($cur)',
+                      controller: _paidCtrl,
+                      prefs: prefs,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            child: Row(
-              children: [
-                Wrap(
-                  spacing: 10,
+            const SizedBox(height: 12),
+            // Items Card
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: AppTheme.cardBg(context, prefs),
+                  borderRadius: BorderRadius.circular(prefs.borderRadius),
+                  border: Border.all(color: AppTheme.border(context, prefs)),
+                ),
+                child: Column(
                   children: [
-                    AppStatChip(label: 'Items', value: '${_rows.length}', prefs: prefs),
-                    AppStatChip(label: 'Total', value: '$cur${fmt.format(grandTotal)}', color: accent, prefs: prefs),
-                    AppStatChip(label: 'Paid', value: '$cur${fmt.format(paidVal)}', color: AppTheme.successGreen, prefs: prefs),
-                    AppStatChip(label: 'Due', value: '$cur${fmt.format(dueVal)}', color: AppTheme.dangerRed, prefs: prefs),
+                    // Items Card Toolbar
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      child: Row(
+                        children: [
+                          Text('Challan Items (${_rows.length})', style: TextStyle(fontSize: AppTheme.scaled(13.5, prefs, context), fontWeight: FontWeight.w800)),
+                          const Spacer(),
+                          ElevatedButton.icon(
+                            onPressed: () => setState(() => _rows.add(_ChallanItemDraft(category: _rows.lastOrNull?.category ?? AppStrings.catSequence))),
+                            icon: const Icon(Icons.add_rounded, size: 16),
+                            label: const Text('Add Item Row'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Table Header
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceSubtle(context, prefs),
+                        border: Border.symmetric(horizontal: BorderSide(color: AppTheme.border(context, prefs))),
+                      ),
+                      child: const Row(
+                        children: [
+                          SizedBox(width: 28, child: Text('#', style: TextStyle(fontWeight: FontWeight.bold))),
+                          Expanded(flex: 12, child: Text('Category', style: TextStyle(fontWeight: FontWeight.bold))),
+                          Expanded(flex: 24, child: Text('Product (Supplier Linked)', style: TextStyle(fontWeight: FontWeight.bold))),
+                          Expanded(flex: 11, child: Text('Type / Color', style: TextStyle(fontWeight: FontWeight.bold))),
+                          Expanded(flex: 7, child: Text('MM', style: TextStyle(fontWeight: FontWeight.bold))),
+                          Expanded(flex: 7, child: Text('Mtr', style: TextStyle(fontWeight: FontWeight.bold))),
+                          Expanded(flex: 8, child: Text('Qty', style: TextStyle(fontWeight: FontWeight.bold))),
+                          Expanded(flex: 12, child: Text('Rate', style: TextStyle(fontWeight: FontWeight.bold))),
+                          Expanded(flex: 10, child: Text('Amount', style: TextStyle(fontWeight: FontWeight.bold))),
+                          SizedBox(width: 40, child: Text('Del', style: TextStyle(fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
+                        ],
+                      ),
+                    ),
+                    // Rows
+                    Expanded(
+                      child: ListView.separated(
+                        padding: const EdgeInsets.all(10),
+                        itemCount: _rows.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        itemBuilder: (_, idx) {
+                          final r = _rows[idx];
+                          return Container(
+                            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
+                            decoration: BoxDecoration(
+                              color: AppTheme.surfaceSubtle(context, prefs).withValues(alpha: 0.55),
+                              border: Border.all(color: AppTheme.border(context, prefs)),
+                              borderRadius: BorderRadius.circular(prefs.borderRadius),
+                            ),
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 28,
+                                  child: Text('${idx + 1}', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textSecondary(context, prefs))),
+                                ),
+                                Expanded(
+                                  flex: 12,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                                    child: DropdownButtonFormField<String>(
+                                      initialValue: r.category,
+                                      isExpanded: true,
+                                      dropdownColor: AppTheme.cardBg(context, prefs),
+                                      decoration: const InputDecoration(isDense: true),
+                                      items: const [
+                                        DropdownMenuItem(value: AppStrings.catSequence, child: Text(AppStrings.catSequence)),
+                                        DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
+                                        DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
+                                      ],
+                                      onChanged: (v) => setState(() => r.category = v ?? r.category),
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  flex: 24,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                                    child: Autocomplete<String>(
+                                      optionsBuilder: (tv) {
+                                        final q = tv.text.trim().toLowerCase();
+                                        if (q.isEmpty) return productSuggestions;
+                                        return productSuggestions.where((p) => p.toLowerCase().contains(q));
+                                      },
+                                      onSelected: (sel) {
+                                        r.productCtrl.text = sel;
+                                        _applyProductSuggestion(r, sel, state);
+                                      },
+                                      fieldViewBuilder: (ctx, ctrl, fn, onSubmit) {
+                                        if (ctrl.text != r.productCtrl.text) ctrl.text = r.productCtrl.text;
+                                        return TextField(
+                                          controller: ctrl,
+                                          focusNode: fn,
+                                          onChanged: (v) => r.productCtrl.text = v,
+                                          decoration: InputDecoration(
+                                            hintText: productSuggestions.isEmpty ? 'No linked products' : 'Select or type product...',
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ),
+                                Expanded(flex: 11, child: _cellField(r.typeCtrl, 'Type')),
+                                Expanded(flex: 7, child: _cellField(r.mmCtrl, 'mm', onChanged: (_) => setState(() {}))),
+                                Expanded(flex: 7, child: _cellField(r.mtrCtrl, 'mtr', onChanged: (_) => setState(() {}))),
+                                Expanded(flex: 8, child: _cellField(r.qtyCtrl, 'Qty', onChanged: (_) => setState(() {}))),
+                                Expanded(
+                                  flex: 12,
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: _cellField(
+                                          r.rateCtrl,
+                                          'Rate',
+                                          readOnly: r.rateLocked,
+                                          onChanged: (_) => setState(() {}),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: r.rateLocked ? 'Rate Locked' : 'Lock Rate',
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                                        icon: Icon(r.rateLocked ? Icons.lock_rounded : Icons.lock_open_rounded, size: 15, color: r.rateLocked ? accent : null),
+                                        onPressed: () => setState(() => r.rateLocked = !r.rateLocked),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Expanded(
+                                  flex: 10,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                                    child: Text('$cur${r.amount.toStringAsFixed(2)}', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: 40,
+                                  child: IconButton(
+                                    tooltip: 'Remove Row',
+                                    icon: const Icon(Icons.delete_outline_rounded, size: 17, color: AppTheme.dangerRed),
+                                    onPressed: _rows.length <= 1
+                                        ? null
+                                        : () => setState(() {
+                                              r.dispose();
+                                              _rows.removeAt(idx);
+                                            }),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    // Live Summary Footer inside Card
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceSubtle(context, prefs),
+                        borderRadius: BorderRadius.vertical(bottom: Radius.circular(prefs.borderRadius)),
+                        border: Border(top: BorderSide(color: AppTheme.border(context, prefs))),
+                      ),
+                      child: Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          AppStatChip(label: 'Items', value: '${_rows.length}', prefs: prefs),
+                          AppStatChip(label: 'Total', value: '$cur${fmt.format(grandTotal)}', color: accent, prefs: prefs),
+                          AppStatChip(label: 'Paid', value: '$cur${fmt.format(paidVal)}', color: AppTheme.successGreen, prefs: prefs),
+                          AppStatChip(label: 'Due', value: '$cur${fmt.format(dueVal)}', color: AppTheme.dangerRed, prefs: prefs),
+                          AppStatusBadge(status: liveStatus, prefs: prefs),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
-                const SizedBox(width: 12),
-                AppStatusBadge(status: liveStatus, prefs: prefs),
-                const Spacer(),
-                if (!widget.isEmbeddedTab) ...[
-                  OutlinedButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: const Text(AppStrings.btnCancel),
-                  ),
-                  const SizedBox(width: 10),
-                ],
-                ElevatedButton.icon(
-                  onPressed: _saving ? null : () => _save(state),
-                  icon: Icon(_isEdit ? Icons.save_as_rounded : Icons.save_rounded, size: 16),
-                  label: Text(_isEdit ? '${AppStrings.btnUpdate} Challan' : '${AppStrings.btnSave} Challan'),
-                  style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }
@@ -497,4 +593,3 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
     );
   }
 }
-

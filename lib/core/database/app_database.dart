@@ -421,6 +421,16 @@ class AppDatabase {
     });
   }
 
+  Future<void> deleteTrashItem(int trashId) async {
+    final db = await database;
+    await db.delete(DbTables.trash, where: '${TrashCols.id} = ?', whereArgs: [trashId]);
+  }
+
+  Future<void> emptyTrash() async {
+    final db = await database;
+    await db.delete(DbTables.trash);
+  }
+
   // --- Settings ---
   Future<AppPreferences> getPreferences() async {
     final db = await database;

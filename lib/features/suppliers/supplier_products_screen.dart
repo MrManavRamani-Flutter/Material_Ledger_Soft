@@ -138,26 +138,43 @@ class SupplierProductsScreen extends StatelessWidget {
                       Text(sp.mm > 0 ? '${sp.mm}' : '-'),
                       Text(sp.mtr > 0 ? '${sp.mtr}' : '-'),
                       Text('$cur${sp.rate.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                      IconButton(
-                        tooltip: 'Remove Product',
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                        icon: const Icon(Icons.delete_outline, size: 15, color: AppTheme.dangerRed),
-                        onPressed: () async {
-                          if (sp.id == null) return;
-                          final ok = await AppConfirmDialog.show(
-                            context,
-                            title: 'Remove Product?',
-                            message: 'Remove "${sp.productName}" from ${currentSup.name}?',
-                            confirmLabel: 'Delete',
-                            confirmColor: AppTheme.dangerRed,
-                            icon: Icons.delete_outline_rounded,
-                            prefs: prefs,
-                          );
-                          if (!ok || !context.mounted) return;
-                          await state.deleteSupplierProduct(sp.id!);
-                          if (context.mounted) AppSnackBar.showInfo(context, message: 'Product removed from ${currentSup.name}.');
-                        },
+                      Wrap(
+                        spacing: 2,
+                        runSpacing: 2,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          IconButton(
+                            tooltip: 'Edit Product',
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                            icon: const Icon(Icons.edit_outlined, size: 15),
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => SupplierProductBatchScreen(existingProduct: sp)),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Remove Product',
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                            icon: const Icon(Icons.delete_outline, size: 15, color: AppTheme.dangerRed),
+                            onPressed: () async {
+                              if (sp.id == null) return;
+                              final ok = await AppConfirmDialog.show(
+                                context,
+                                title: 'Remove Product?',
+                                message: 'Remove "${sp.productName}" from ${currentSup.name}?',
+                                confirmLabel: 'Delete',
+                                confirmColor: AppTheme.dangerRed,
+                                icon: Icons.delete_outline_rounded,
+                                prefs: prefs,
+                              );
+                              if (!ok || !context.mounted) return;
+                              await state.deleteSupplierProduct(sp.id!);
+                              if (context.mounted) AppSnackBar.showInfo(context, message: 'Product removed from ${currentSup.name}.');
+                            },
+                          ),
+                        ],
                       ),
                     ];
                   }).toList(),
@@ -170,3 +187,4 @@ class SupplierProductsScreen extends StatelessWidget {
     );
   }
 }
+
