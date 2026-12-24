@@ -44,8 +44,8 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
       children: [
         // Left Filter Panel
         Container(
-          width: 310,
-          padding: const EdgeInsets.all(16),
+          width: AppTheme.isCompactScreen(context) ? 240 : 300,
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: AppTheme.cardBg(context, prefs),
             border: Border(right: BorderSide(color: AppTheme.border(context, prefs))),

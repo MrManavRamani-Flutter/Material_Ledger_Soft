@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'package:excel/excel.dart' as xl;
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -8,16 +11,17 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_parse_utils.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_dropdown.dart';
-import '../../core/widgets/app_page_header.dart';
+import '../../core/widgets/app_pagination_bar.dart';
 import '../../core/widgets/app_snack_bar.dart';
-import '../../core/widgets/app_stat_chip.dart';
 import '../../core/widgets/app_status_badge.dart';
 import '../../core/widgets/excel_grid_table.dart';
+import '../../models/app_preferences.dart';
 import '../../providers/material_state.dart';
 import 'challan_details_screen.dart';
 import 'challan_form_screen.dart';
 
-/// Zero-horizontal-scroll Excel Challan Register with Add, Update, Payment, PDF & Delete.
+/// Modern responsive Challan Register with KPI cards, status tabs,
+/// Supplier/Category/Date filters, sorting, PDF/Excel export, and full CRUD.
 class ChallansScreen extends StatefulWidget {
   const ChallansScreen({super.key});
 
@@ -28,11 +32,79 @@ class ChallansScreen extends StatefulWidget {
 class _ChallansScreenState extends State<ChallansScreen> {
   final _searchCtrl = TextEditingController();
   String _statusFilter = 'All Status';
+  String _supplierFilter = 'All Suppliers';
+  String _categoryFilter = AppStrings.catAll;
+  String _sortBy = 'newest';
+  DateTimeRange? _dateRange;
+  bool _showFilters = false;
+  int _page = 1;
+  int _rowsPerPage = 25;
 
   @override
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  int get _activeFilterCount {
+    int c = 0;
+    if (_supplierFilter != 'All Suppliers') c++;
+    if (_categoryFilter != AppStrings.catAll) c++;
+    if (_dateRange != null) c++;
+    if (_sortBy != 'newest') c++;
+    return c;
+  }
+
+  void _resetFilters() {
+    setState(() {
+      _statusFilter = 'All Status';
+      _supplierFilter = 'All Suppliers';
+      _categoryFilter = AppStrings.catAll;
+      _sortBy = 'newest';
+      _dateRange = null;
+      _searchCtrl.clear();
+      _page = 1;
+    });
+  }
+
+  Future<void> _exportExcel(List<ChallanSummary> list) async {
+    final book = xl.Excel.createExcel();
+    book.rename('Sheet1', 'Challans');
+    final sheet = book['Challans'];
+    sheet.appendRow([
+      xl.TextCellValue(AppStrings.colDate),
+      xl.TextCellValue(AppStrings.colChallan),
+      xl.TextCellValue(AppStrings.colSupplier),
+      xl.TextCellValue(AppStrings.colCategory),
+      xl.TextCellValue('Items'),
+      xl.TextCellValue('Products'),
+      xl.TextCellValue(AppStrings.colAmount),
+      xl.TextCellValue(AppStrings.colPaid),
+      xl.TextCellValue(AppStrings.colDue),
+      xl.TextCellValue(AppStrings.colStatus),
+    ]);
+    for (final ch in list) {
+      sheet.appendRow([
+        xl.TextCellValue(DateParseUtils.formatDmy(ch.date)),
+        xl.TextCellValue(ch.challanNo),
+        xl.TextCellValue(ch.supplierName),
+        xl.TextCellValue(ch.categories.join(', ')),
+        xl.IntCellValue(ch.items.length),
+        xl.TextCellValue(ch.productPreview),
+        xl.DoubleCellValue(ch.totalAmount),
+        xl.DoubleCellValue(ch.paidAmount),
+        xl.DoubleCellValue(ch.remainingAmount),
+        xl.TextCellValue(ch.status),
+      ]);
+    }
+    final bytes = book.encode();
+    if (bytes == null) return;
+    final uri = await FilePicker.saveFile(
+      dialogTitle: 'Export Challans Excel',
+      fileName: 'Challan_Register_${DateFormat('dd-MM-yyyy').format(DateTime.now())}.xlsx',
+      bytes: Uint8List.fromList(bytes),
+    );
+    if (uri != null && mounted) AppSnackBar.showSuccess(context, message: 'Excel exported: ${uri.toFilePath()}');
   }
 
   @override
@@ -44,101 +116,325 @@ class _ChallansScreenState extends State<ChallansScreen> {
     final fmt = NumberFormat('#,##,##0.00');
     final q = _searchCtrl.text.trim().toLowerCase();
 
+    final suppliers = state.challans.map((c) => c.supplierName).where((s) => s.isNotEmpty).toSet().toList()..sort();
+    final safeSupplier = suppliers.contains(_supplierFilter) ? _supplierFilter : 'All Suppliers';
+
     final list = state.challans.where((ch) {
       if (_statusFilter != 'All Status' && ch.status != _statusFilter) return false;
+      if (safeSupplier != 'All Suppliers' && ch.supplierName != safeSupplier) return false;
+      if (_categoryFilter != AppStrings.catAll && !ch.categories.contains(_categoryFilter)) return false;
+      if (_dateRange != null) {
+        final d = DateParseUtils.dateOnly(ch.date);
+        if (d.isBefore(DateParseUtils.dateOnly(_dateRange!.start)) ||
+            d.isAfter(DateParseUtils.dateOnly(_dateRange!.end))) {
+          return false;
+        }
+      }
       if (q.isNotEmpty) {
         final matchHeader = ch.challanNo.toLowerCase().contains(q) || ch.supplierName.toLowerCase().contains(q);
-        final matchItems = ch.items.any((i) => i.productName.toLowerCase().contains(q));
+        final matchItems = ch.items.any((i) => i.productName.toLowerCase().contains(q) || i.category.toLowerCase().contains(q));
         if (!matchHeader && !matchItems) return false;
       }
       return true;
     }).toList();
 
+    list.sort((a, b) {
+      switch (_sortBy) {
+        case 'oldest':
+          return a.date.compareTo(b.date);
+        case 'amount_desc':
+          return b.totalAmount.compareTo(a.totalAmount);
+        case 'due_desc':
+          return b.remainingAmount.compareTo(a.remainingAmount);
+        case 'newest':
+        default:
+          return b.date.compareTo(a.date);
+      }
+    });
+
+    final totalPages = _rowsPerPage <= 0 ? 1 : (list.isEmpty ? 1 : ((list.length - 1) ~/ _rowsPerPage) + 1);
+    final safePage = _page.clamp(1, totalPages);
+    final paged = _rowsPerPage <= 0 ? list : list.skip((safePage - 1) * _rowsPerPage).take(_rowsPerPage).toList();
+
     final sumTotal = list.fold<double>(0.0, (s, c) => s + c.totalAmount);
     final sumPaid = list.fold<double>(0.0, (s, c) => s + c.paidAmount);
     final sumDue = list.fold<double>(0.0, (s, c) => s + c.remainingAmount);
+    final allFilteredItems = list.expand((c) => c.items).toList();
 
     return Column(
       children: [
-        AppPageHeader(
-          title: 'Challan Register',
-          subtitle: 'Add, update, pay, print PDF, or delete supplier challans',
-          icon: Icons.receipt_long_rounded,
-          prefs: prefs,
-          actions: [
-            SizedBox(
-              width: 220,
-              child: TextField(
-                controller: _searchCtrl,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  hintText: 'Search Challan or Supplier...',
-                  prefixIcon: const Icon(Icons.search_rounded, size: 16),
-                  suffixIcon: _searchCtrl.text.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 15),
-                          onPressed: () => setState(() => _searchCtrl.clear()),
-                        )
-                      : null,
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            SizedBox(
-              width: 150,
-              child: AppDropdown<String>(
-                label: '',
-                value: _statusFilter,
-                prefs: prefs,
-                items: const [
-                  DropdownMenuItem(value: 'All Status', child: Text('All Status')),
-                  DropdownMenuItem(value: AppStrings.statusUnpaid, child: Text(AppStrings.statusUnpaid)),
-                  DropdownMenuItem(value: AppStrings.statusPartial, child: Text(AppStrings.statusPartial)),
-                  DropdownMenuItem(value: AppStrings.statusPaid, child: Text(AppStrings.statusPaid)),
-                ],
-                onChanged: (v) => setState(() => _statusFilter = v ?? 'All Status'),
-              ),
-            ),
-            const SizedBox(width: 10),
-            ElevatedButton.icon(
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChallanFormScreen())),
-              icon: const Icon(Icons.add_rounded, size: 16),
-              label: const Text('Add Challan'),
-              style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
-            ),
-          ],
-          bottom: Wrap(
-            spacing: 8,
-            runSpacing: 6,
+        // Top Header + 2nd-Line Status Tabs
+        Container(
+          padding: EdgeInsets.fromLTRB(AppTheme.isCompactScreen(context) ? 12 : 16, 10, AppTheme.isCompactScreen(context) ? 12 : 16, 10),
+          decoration: BoxDecoration(
+            color: AppTheme.cardBg(context, prefs),
+            border: Border(bottom: BorderSide(color: AppTheme.border(context, prefs))),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AppStatChip(label: 'Challans', value: '${list.length}', prefs: prefs),
-              AppStatChip(label: 'Total', value: '$cur${fmt.format(sumTotal)}', color: accent, prefs: prefs),
-              AppStatChip(label: 'Paid', value: '$cur${fmt.format(sumPaid)}', color: AppTheme.successGreen, prefs: prefs),
-              AppStatChip(label: 'Due', value: '$cur${fmt.format(sumDue)}', color: AppTheme.dangerRed, prefs: prefs),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(Icons.receipt_long_rounded, size: 17, color: accent),
+                      ),
+                      const SizedBox(width: 10),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Challan Register', style: TextStyle(fontSize: AppTheme.scaled(15, prefs, context), fontWeight: FontWeight.w800)),
+                          Text('Manage supplier challans, items, payments & statements', style: TextStyle(fontSize: AppTheme.scaled(11, prefs, context), color: AppTheme.textSecondary(context, prefs))),
+                        ],
+                      ),
+                    ],
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: AppTheme.isCompactScreen(context) ? 190 : 230,
+                        child: TextField(
+                          controller: _searchCtrl,
+                          onChanged: (_) => setState(() => _page = 1),
+                          decoration: InputDecoration(
+                            hintText: 'Search Challan, Supplier, Item...',
+                            prefixIcon: const Icon(Icons.search_rounded, size: 16),
+                            suffixIcon: _searchCtrl.text.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.close_rounded, size: 15),
+                                    onPressed: () => setState(() {
+                                      _searchCtrl.clear();
+                                      _page = 1;
+                                    }),
+                                  )
+                                : null,
+                          ),
+                        ),
+                      ),
+                      ElevatedButton.icon(
+                        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChallanFormScreen())),
+                        icon: const Icon(Icons.add_rounded, size: 16),
+                        label: const Text('Add Challan'),
+                        style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: allFilteredItems.isEmpty
+                            ? null
+                            : () => MaterialPdfService.openPreviewDialog(
+                                  context,
+                                  title: 'Challan Register Report',
+                                  subtitle: '$safeSupplier • $_categoryFilter • $_statusFilter',
+                                  items: allFilteredItems,
+                                  prefs: prefs,
+                                ),
+                        icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
+                        label: const Text(AppStrings.btnPdfPreview),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: list.isEmpty ? null : () => _exportExcel(list),
+                        icon: const Icon(Icons.table_view_rounded, size: 16),
+                        label: const Text(AppStrings.btnExportExcel),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => setState(() => _showFilters = !_showFilters),
+                        icon: Icon(_showFilters ? Icons.filter_alt_off_rounded : Icons.tune_rounded, size: 16),
+                        label: Text(_activeFilterCount > 0 ? '${AppStrings.btnFilters} ($_activeFilterCount)' : AppStrings.btnFilters),
+                        style: _showFilters || _activeFilterCount > 0
+                            ? OutlinedButton.styleFrom(foregroundColor: accent, side: BorderSide(color: accent))
+                            : null,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              // 2nd Line: Status Filter Tabs
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  _buildStatusTabs(state, prefs, accent),
+                  Text(
+                    'Showing ${list.length} of ${state.challans.length} challans',
+                    style: TextStyle(fontSize: AppTheme.scaled(11, prefs, context), color: AppTheme.textSecondary(context, prefs), fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
+        // Collapsible Inline Filter Bar
+        if (_showFilters)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppTheme.surfaceSubtle(context, prefs),
+              border: Border(bottom: BorderSide(color: AppTheme.border(context, prefs))),
+            ),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.end,
+              children: [
+                SizedBox(
+                  width: 220,
+                  child: AppDropdown<String>(
+                    label: 'Supplier / Party',
+                    value: safeSupplier,
+                    prefs: prefs,
+                    items: [
+                      const DropdownMenuItem(value: 'All Suppliers', child: Text('All Suppliers')),
+                      ...suppliers.map((s) => DropdownMenuItem(value: s, child: Text(s))),
+                    ],
+                    onChanged: (v) => setState(() {
+                      _supplierFilter = v ?? 'All Suppliers';
+                      _page = 1;
+                    }),
+                  ),
+                ),
+                SizedBox(
+                  width: 160,
+                  child: AppDropdown<String>(
+                    label: AppStrings.colCategory,
+                    value: _categoryFilter,
+                    prefs: prefs,
+                    items: const [
+                      DropdownMenuItem(value: AppStrings.catAll, child: Text('All Categories')),
+                      DropdownMenuItem(value: AppStrings.catSequence, child: Text(AppStrings.catSequence)),
+                      DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
+                      DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
+                    ],
+                    onChanged: (v) => setState(() {
+                      _categoryFilter = v ?? AppStrings.catAll;
+                      _page = 1;
+                    }),
+                  ),
+                ),
+                SizedBox(
+                  width: 170,
+                  child: AppDropdown<String>(
+                    label: 'Sort By',
+                    value: _sortBy,
+                    prefs: prefs,
+                    items: const [
+                      DropdownMenuItem(value: 'newest', child: Text('Newest Date First')),
+                      DropdownMenuItem(value: 'oldest', child: Text('Oldest Date First')),
+                      DropdownMenuItem(value: 'amount_desc', child: Text('Highest Amount')),
+                      DropdownMenuItem(value: 'due_desc', child: Text('Highest Due')),
+                    ],
+                    onChanged: (v) => setState(() => _sortBy = v ?? 'newest'),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final picked = await showDateRangePicker(
+                      context: context,
+                      firstDate: DateTime(2015),
+                      lastDate: DateTime(2050),
+                      initialDateRange: _dateRange,
+                    );
+                    if (picked != null && mounted) {
+                      setState(() {
+                        _dateRange = picked;
+                        _page = 1;
+                      });
+                    }
+                  },
+                  icon: const Icon(Icons.date_range_rounded, size: 16),
+                  label: Text(_dateRange == null
+                      ? 'All Dates'
+                      : '${DateParseUtils.formatDmy(_dateRange!.start)} → ${DateParseUtils.formatDmy(_dateRange!.end)}'),
+                ),
+                TextButton.icon(
+                  onPressed: _resetFilters,
+                  icon: const Icon(Icons.clear_all_rounded, size: 16),
+                  label: const Text(AppStrings.btnResetFilters),
+                ),
+              ],
+            ),
+          ),
+        // KPI Summary Cards Strip
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          color: AppTheme.scaffoldBg(context, prefs),
+          child: LayoutBuilder(
+            builder: (ctx, c) {
+              final narrow = c.maxWidth < 760;
+              final cards = [
+                _kpiCard(ctx, prefs, label: 'Total Challans', value: '${list.length}', sub: '${allFilteredItems.length} items', icon: Icons.receipt_rounded, color: accent),
+                _kpiCard(ctx, prefs, label: 'Total Billed', value: '$cur${fmt.format(sumTotal)}', sub: 'Gross challan value', icon: Icons.account_balance_wallet_rounded, color: accent),
+                _kpiCard(ctx, prefs, label: 'Total Paid', value: '$cur${fmt.format(sumPaid)}', sub: '${sumTotal > 0 ? ((sumPaid / sumTotal) * 100).toStringAsFixed(0) : "0"}% settled', icon: Icons.check_circle_rounded, color: AppTheme.successGreen),
+                _kpiCard(ctx, prefs, label: 'Pending Due', value: '$cur${fmt.format(sumDue)}', sub: '${list.where((x) => x.remainingAmount > 0).length} challans due', icon: Icons.pending_actions_rounded, color: AppTheme.dangerRed),
+              ];
+              if (narrow) {
+                return Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: cards.map((card) => SizedBox(width: (c.maxWidth - 10) / 2, child: card)).toList(),
+                );
+              }
+              return Row(
+                children: [
+                  for (int i = 0; i < cards.length; i++) ...[
+                    Expanded(child: cards[i]),
+                    if (i < cards.length - 1) const SizedBox(width: 10),
+                  ],
+                ],
+              );
+            },
+          ),
+        ),
+        // Challan Excel Table
         Expanded(
           child: ExcelGridTable(
             prefs: prefs,
             emptyMessage: 'No challans match the active filters.',
             columns: const [
-              ExcelColumn(label: AppStrings.colDate, flex: 10),
-              ExcelColumn(label: AppStrings.colChallan, flex: 10),
-              ExcelColumn(label: AppStrings.colSupplier, flex: 19),
-              ExcelColumn(label: 'Items', flex: 6, align: TextAlign.right),
-              ExcelColumn(label: AppStrings.colAmount, flex: 11, align: TextAlign.right),
-              ExcelColumn(label: AppStrings.colPaid, flex: 11, align: TextAlign.right),
-              ExcelColumn(label: AppStrings.colDue, flex: 11, align: TextAlign.right),
-              ExcelColumn(label: AppStrings.colStatus, flex: 9, align: TextAlign.center),
-              ExcelColumn(label: AppStrings.colAction, flex: 13, align: TextAlign.center),
+              ExcelColumn(label: AppStrings.colDate, flex: 9),
+              ExcelColumn(label: AppStrings.colChallan, flex: 8),
+              ExcelColumn(label: AppStrings.colSupplier, flex: 15),
+              ExcelColumn(label: AppStrings.colCategory, flex: 9),
+              ExcelColumn(label: 'Items & Products', flex: 19),
+              ExcelColumn(label: AppStrings.colAmount, flex: 9, align: TextAlign.right),
+              ExcelColumn(label: AppStrings.colPaid, flex: 8, align: TextAlign.right),
+              ExcelColumn(label: AppStrings.colDue, flex: 8, align: TextAlign.right),
+              ExcelColumn(label: AppStrings.colStatus, flex: 7, align: TextAlign.center),
+              ExcelColumn(label: AppStrings.colAction, flex: 8, align: TextAlign.center),
             ],
-            rows: list.map((ch) {
+            rows: paged.map((ch) {
               return [
                 Text(DateParseUtils.formatDmy(ch.date)),
-                Text('#${ch.challanNo.isEmpty ? "-" : ch.challanNo}', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
+                InkWell(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => ChallanDetailsScreen(challanNo: ch.challanNo, supplierName: ch.supplierName)),
+                  ),
+                  child: Text('#${ch.challanNo.isEmpty ? "-" : ch.challanNo}', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
+                ),
                 Text(ch.supplierName, style: const TextStyle(fontWeight: FontWeight.w600)),
-                Text('${ch.items.length}'),
+                Text(ch.categories.join(', '), style: TextStyle(fontSize: AppTheme.scaled(11, prefs, context))),
+                Text(
+                  '${ch.items.length} item(s): ${ch.productPreview}',
+                  style: TextStyle(fontSize: AppTheme.scaled(11, prefs, context), color: AppTheme.textSecondary(context, prefs)),
+                ),
                 Text('$cur${fmt.format(ch.totalAmount)}', style: const TextStyle(fontWeight: FontWeight.bold)),
                 Text('$cur${fmt.format(ch.paidAmount)}', style: const TextStyle(color: AppTheme.successGreen)),
                 Text('$cur${fmt.format(ch.remainingAmount)}', style: const TextStyle(color: AppTheme.dangerRed)),
@@ -156,7 +452,7 @@ class _ChallansScreenState extends State<ChallansScreen> {
                       onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChallanFormScreen(existing: ch))),
                     ),
                     IconButton(
-                      tooltip: 'Manage Payment',
+                      tooltip: 'Manage Payment & Items',
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                       icon: Icon(Icons.payments_outlined, size: 15, color: accent),
@@ -204,7 +500,114 @@ class _ChallansScreenState extends State<ChallansScreen> {
             }).toList(),
           ),
         ),
+        AppPaginationBar(
+          currentPage: safePage,
+          totalPages: totalPages,
+          totalItems: list.length,
+          rowsPerPage: _rowsPerPage,
+          prefs: prefs,
+          onPageChanged: (p) => setState(() => _page = p),
+          onRowsPerPageChanged: (n) => setState(() {
+            _rowsPerPage = n;
+            _page = 1;
+          }),
+        ),
       ],
+    );
+  }
+
+  Widget _buildStatusTabs(LedgerState state, AppPreferences prefs, Color accent) {
+    final allCount = state.challans.length;
+    final unpaidCount = state.challans.where((c) => c.status == AppStrings.statusUnpaid).length;
+    final partialCount = state.challans.where((c) => c.status == AppStrings.statusPartial).length;
+    final paidCount = state.challans.where((c) => c.status == AppStrings.statusPaid).length;
+
+    final tabs = [
+      ('All Status', 'All', allCount),
+      (AppStrings.statusUnpaid, AppStrings.statusUnpaid, unpaidCount),
+      (AppStrings.statusPartial, AppStrings.statusPartial, partialCount),
+      (AppStrings.statusPaid, AppStrings.statusPaid, paidCount),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceSubtle(context, prefs),
+        borderRadius: BorderRadius.circular(prefs.borderRadius),
+        border: Border.all(color: AppTheme.border(context, prefs)),
+      ),
+      child: Wrap(
+        spacing: 2,
+        runSpacing: 2,
+        children: [
+          for (final t in tabs)
+            InkWell(
+              borderRadius: BorderRadius.circular((prefs.borderRadius - 2).clamp(2, 16)),
+              onTap: () => setState(() {
+                _statusFilter = t.$1;
+                _page = 1;
+              }),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  color: _statusFilter == t.$1 ? accent : Colors.transparent,
+                  borderRadius: BorderRadius.circular((prefs.borderRadius - 2).clamp(2, 16)),
+                ),
+                child: Text(
+                  '${t.$2} (${t.$3})',
+                  style: TextStyle(
+                    fontSize: AppTheme.scaled(11.5, prefs, context),
+                    fontWeight: FontWeight.w700,
+                    color: _statusFilter == t.$1 ? AppTheme.contrastText(accent) : AppTheme.textSecondary(context, prefs),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _kpiCard(
+    BuildContext context,
+    AppPreferences prefs, {
+    required String label,
+    required String value,
+    required String sub,
+    required IconData icon,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppTheme.cardBg(context, prefs),
+        borderRadius: BorderRadius.circular(prefs.borderRadius),
+        border: Border.all(color: AppTheme.border(context, prefs)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 17, color: color),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: TextStyle(fontSize: AppTheme.scaled(10.5, prefs, context), color: AppTheme.textSecondary(context, prefs), fontWeight: FontWeight.w600)),
+                Text(value, style: TextStyle(fontSize: AppTheme.scaled(14, prefs, context), fontWeight: FontWeight.w800, color: color)),
+                Text(sub, style: TextStyle(fontSize: AppTheme.scaled(10, prefs, context), color: AppTheme.textSecondary(context, prefs))),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
