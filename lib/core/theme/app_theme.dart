@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../models/app_preferences.dart';
 
-/// Multi-theme design system for Material Ledger with eye-friendly Slate, Obsidian,
-/// Nordic, Espresso, and Light palettes plus live font & density scaling.
+/// Multi-theme design system for Material Ledger with 8 curated palettes,
+/// responsive viewport scaling, and live typography/density controls.
 abstract final class AppTheme {
   static const Color indigoAccent = Color(0xFF6366F1);
   static const Color tealAccent = Color(0xFF0D9488);
@@ -13,12 +13,13 @@ abstract final class AppTheme {
 
   static const Map<String, String> themeLabels = {
     'slate_dark': 'Midnight Slate (Default)',
-    'obsidian_gold': 'Obsidian Charcoal',
-    'nordic_blue': 'Nordic Deep Blue',
-    'espresso_dark': 'Warm Espresso Dark',
+    'charcoal_violet': 'Charcoal Violet',
+    'nordic_blue': 'Nordic Sapphire',
+    'obsidian_gold': 'Obsidian Amber',
+    'espresso_dark': 'Warm Espresso',
+    'crimson_night': 'Crimson Night',
     'warm_light': 'Warm Paper Light',
     'soft_light': 'Soft Porcelain Light',
-    'teal_dark': 'Classic Emerald Dark',
   };
 
   static const List<String> accentPalette = [
@@ -27,13 +28,13 @@ abstract final class AppTheme {
     '#0EA5E9', // Sky Blue
     '#06B6D4', // Cyan
     '#8B5CF6', // Violet
+    '#A855F7', // Purple
     '#EC4899', // Pink
     '#F43F5E', // Rose
     '#EA580C', // Burnt Orange
-    '#D97706', // Amber Gold
-    '#10B981', // Emerald
-    '#0D9488', // Teal
+    '#F59E0B', // Amber Gold
     '#64748B', // Cool Slate
+    '#475569', // Steel
   ];
 
   static Color parseColor(String hex, [Color fallback = indigoAccent]) {
@@ -51,20 +52,34 @@ abstract final class AppTheme {
   static Color contrastText(Color bg) =>
       bg.computeLuminance() > 0.5 ? const Color(0xFF0F172A) : Colors.white;
 
+  /// Responsive multiplier so small windows automatically scale typography down cleanly.
+  static double viewportFactor(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+    if (w < 820) return 0.84;
+    if (w < 1050) return 0.91;
+    if (w < 1260) return 0.96;
+    return 1.0;
+  }
+
+  static bool isCompactScreen(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < 1050;
+
   static Color scaffoldBg(BuildContext context, AppPreferences prefs) {
     switch (prefs.themeMode) {
       case 'warm_light':
         return const Color(0xFFFAF8F5);
       case 'soft_light':
         return const Color(0xFFF1F5F9);
-      case 'obsidian_gold':
-        return const Color(0xFF090B0E);
+      case 'charcoal_violet':
+        return const Color(0xFF111118);
       case 'nordic_blue':
         return const Color(0xFF0B1120);
+      case 'obsidian_gold':
+        return const Color(0xFF090B0E);
       case 'espresso_dark':
         return const Color(0xFF14110F);
-      case 'teal_dark':
-        return const Color(0xFF081414);
+      case 'crimson_night':
+        return const Color(0xFF120D10);
       case 'slate_dark':
       default:
         return const Color(0xFF0F172A);
@@ -76,14 +91,16 @@ abstract final class AppTheme {
       case 'warm_light':
       case 'soft_light':
         return Colors.white;
-      case 'obsidian_gold':
-        return const Color(0xFF13161B);
+      case 'charcoal_violet':
+        return const Color(0xFF1B1B26);
       case 'nordic_blue':
         return const Color(0xFF162033);
+      case 'obsidian_gold':
+        return const Color(0xFF13161B);
       case 'espresso_dark':
         return const Color(0xFF1F1A17);
-      case 'teal_dark':
-        return const Color(0xFF0F2020);
+      case 'crimson_night':
+        return const Color(0xFF1E151B);
       case 'slate_dark':
       default:
         return const Color(0xFF1E293B);
@@ -96,14 +113,16 @@ abstract final class AppTheme {
         return const Color(0xFFF2EFE9);
       case 'soft_light':
         return const Color(0xFFE2E8F0);
-      case 'obsidian_gold':
-        return const Color(0xFF1B1F26);
+      case 'charcoal_violet':
+        return const Color(0xFF252534);
       case 'nordic_blue':
         return const Color(0xFF1E2B42);
+      case 'obsidian_gold':
+        return const Color(0xFF1B1F26);
       case 'espresso_dark':
         return const Color(0xFF2A231F);
-      case 'teal_dark':
-        return const Color(0xFF152A2A);
+      case 'crimson_night':
+        return const Color(0xFF2B1D26);
       case 'slate_dark':
       default:
         return const Color(0xFF263348);
@@ -116,14 +135,16 @@ abstract final class AppTheme {
         return const Color(0xFFDDD7CE);
       case 'soft_light':
         return const Color(0xFFCBD5E1);
-      case 'obsidian_gold':
-        return const Color(0xFF2B313C);
+      case 'charcoal_violet':
+        return const Color(0xFF333347);
       case 'nordic_blue':
         return const Color(0xFF2A3B57);
+      case 'obsidian_gold':
+        return const Color(0xFF2B313C);
       case 'espresso_dark':
         return const Color(0xFF3D332D);
-      case 'teal_dark':
-        return const Color(0xFF213C3B);
+      case 'crimson_night':
+        return const Color(0xFF3F2A37);
       case 'slate_dark':
       default:
         return const Color(0xFF334155);
@@ -136,8 +157,10 @@ abstract final class AppTheme {
   static Color textSecondary(BuildContext context, AppPreferences prefs) =>
       prefs.isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
 
-  static double scaled(double base, AppPreferences prefs) =>
-      (base * prefs.fontScale).clamp(9.0, 26.0);
+  static double scaled(double base, AppPreferences prefs, [BuildContext? context]) {
+    final vp = context != null ? viewportFactor(context) : 1.0;
+    return (base * prefs.fontScale * vp).clamp(8.5, 26.0);
+  }
 
   static double rowHeight(AppPreferences prefs) {
     switch (prefs.uiDensity) {
@@ -153,11 +176,11 @@ abstract final class AppTheme {
   static EdgeInsets cellPadding(AppPreferences prefs) {
     switch (prefs.uiDensity) {
       case 'compact':
-        return const EdgeInsets.symmetric(horizontal: 8, vertical: 4);
+        return const EdgeInsets.symmetric(horizontal: 7, vertical: 4);
       case 'comfortable':
         return const EdgeInsets.symmetric(horizontal: 12, vertical: 9);
       default:
-        return const EdgeInsets.symmetric(horizontal: 10, vertical: 6);
+        return const EdgeInsets.symmetric(horizontal: 9, vertical: 6);
     }
   }
 
@@ -173,14 +196,16 @@ abstract final class AppTheme {
         case 'warm_light':
         case 'soft_light':
           return Colors.white;
-        case 'obsidian_gold':
-          return const Color(0xFF13161B);
+        case 'charcoal_violet':
+          return const Color(0xFF1B1B26);
         case 'nordic_blue':
           return const Color(0xFF162033);
+        case 'obsidian_gold':
+          return const Color(0xFF13161B);
         case 'espresso_dark':
           return const Color(0xFF1F1A17);
-        case 'teal_dark':
-          return const Color(0xFF0F2020);
+        case 'crimson_night':
+          return const Color(0xFF1E151B);
         default:
           return const Color(0xFF1E293B);
       }
@@ -192,14 +217,16 @@ abstract final class AppTheme {
           return const Color(0xFFFAF8F5);
         case 'soft_light':
           return const Color(0xFFF1F5F9);
-        case 'obsidian_gold':
-          return const Color(0xFF090B0E);
+        case 'charcoal_violet':
+          return const Color(0xFF111118);
         case 'nordic_blue':
           return const Color(0xFF0B1120);
+        case 'obsidian_gold':
+          return const Color(0xFF090B0E);
         case 'espresso_dark':
           return const Color(0xFF14110F);
-        case 'teal_dark':
-          return const Color(0xFF081414);
+        case 'crimson_night':
+          return const Color(0xFF120D10);
         default:
           return const Color(0xFF0F172A);
       }
@@ -211,14 +238,16 @@ abstract final class AppTheme {
           return const Color(0xFFDDD7CE);
         case 'soft_light':
           return const Color(0xFFCBD5E1);
-        case 'obsidian_gold':
-          return const Color(0xFF2B313C);
+        case 'charcoal_violet':
+          return const Color(0xFF333347);
         case 'nordic_blue':
           return const Color(0xFF2A3B57);
+        case 'obsidian_gold':
+          return const Color(0xFF2B313C);
         case 'espresso_dark':
           return const Color(0xFF3D332D);
-        case 'teal_dark':
-          return const Color(0xFF213C3B);
+        case 'crimson_night':
+          return const Color(0xFF3F2A37);
         default:
           return const Color(0xFF334155);
       }
@@ -230,16 +259,16 @@ abstract final class AppTheme {
     double s(double base) => scaled(base, prefs);
 
     final baseTextTheme = TextTheme(
-      headlineSmall: TextStyle(fontSize: s(18), fontWeight: FontWeight.w800, color: textCol),
-      titleLarge: TextStyle(fontSize: s(16), fontWeight: FontWeight.w700, color: textCol),
-      titleMedium: TextStyle(fontSize: s(14), fontWeight: FontWeight.w700, color: textCol),
-      titleSmall: TextStyle(fontSize: s(12.5), fontWeight: FontWeight.w600, color: textCol),
-      bodyLarge: TextStyle(fontSize: s(13), color: textCol),
-      bodyMedium: TextStyle(fontSize: s(12), color: textCol),
-      bodySmall: TextStyle(fontSize: s(11), color: subCol),
-      labelLarge: TextStyle(fontSize: s(12), fontWeight: FontWeight.w600, color: textCol),
-      labelMedium: TextStyle(fontSize: s(11), fontWeight: FontWeight.w600, color: subCol),
-      labelSmall: TextStyle(fontSize: s(10), color: subCol),
+      headlineSmall: TextStyle(fontSize: s(17), fontWeight: FontWeight.w800, color: textCol),
+      titleLarge: TextStyle(fontSize: s(15), fontWeight: FontWeight.w700, color: textCol),
+      titleMedium: TextStyle(fontSize: s(13.5), fontWeight: FontWeight.w700, color: textCol),
+      titleSmall: TextStyle(fontSize: s(12), fontWeight: FontWeight.w600, color: textCol),
+      bodyLarge: TextStyle(fontSize: s(12.5), color: textCol),
+      bodyMedium: TextStyle(fontSize: s(11.8), color: textCol),
+      bodySmall: TextStyle(fontSize: s(10.8), color: subCol),
+      labelLarge: TextStyle(fontSize: s(11.8), fontWeight: FontWeight.w600, color: textCol),
+      labelMedium: TextStyle(fontSize: s(10.8), fontWeight: FontWeight.w600, color: subCol),
+      labelSmall: TextStyle(fontSize: s(9.8), color: subCol),
     );
 
     return ThemeData(
@@ -276,7 +305,7 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         isDense: true,
         contentPadding: cellPadding(prefs),
-        hintStyle: TextStyle(fontSize: s(12), color: subCol),
+        hintStyle: TextStyle(fontSize: s(11.5), color: subCol),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius),
           borderSide: BorderSide(color: borderCol),
@@ -292,28 +321,22 @@ abstract final class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          textStyle: TextStyle(fontSize: s(12), fontWeight: FontWeight.w600),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          textStyle: TextStyle(fontSize: s(11.8), fontWeight: FontWeight.w600),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          textStyle: TextStyle(fontSize: s(12), fontWeight: FontWeight.w600),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          textStyle: TextStyle(fontSize: s(11.8), fontWeight: FontWeight.w600),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
           side: BorderSide(color: borderCol),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          textStyle: TextStyle(fontSize: s(12), fontWeight: FontWeight.w600),
-        ),
-      ),
-      segmentedButtonTheme: SegmentedButtonThemeData(
-        style: ButtonStyle(
-          textStyle: WidgetStatePropertyAll(TextStyle(fontSize: s(12), fontWeight: FontWeight.w600)),
-          shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius))),
+          textStyle: TextStyle(fontSize: s(11.8), fontWeight: FontWeight.w600),
         ),
       ),
       dividerTheme: DividerThemeData(color: borderCol, thickness: 1),

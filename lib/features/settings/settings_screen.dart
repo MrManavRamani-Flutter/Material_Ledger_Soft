@@ -135,206 +135,209 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ],
         ),
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
+          child: LayoutBuilder(
+            builder: (ctx, constraints) {
+              final narrow = constraints.maxWidth < 900;
+              final leftPanel = _panel(
+                context,
+                prefs,
+                title: 'Appearance, Density & Live Scaling',
+                icon: Icons.tune_rounded,
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Left Column: Theme, Density & Typography
-                    Expanded(
-                      child: _panel(
-                        context,
-                        prefs,
-                        title: 'Appearance, Density & Live Scaling',
-                        icon: Icons.tune_rounded,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            AppDropdown<String>(
-                              label: 'Theme Palette',
-                              value: AppTheme.themeLabels.containsKey(prefs.themeMode) ? prefs.themeMode : 'slate_dark',
-                              prefs: prefs,
-                              items: AppTheme.themeLabels.entries
-                                  .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))
-                                  .toList(),
-                              onChanged: (v) {
-                                if (v != null) state.updatePreferences(prefs.copyWith(themeMode: v));
-                              },
-                            ),
-                            const SizedBox(height: 14),
-                            AppDropdown<String>(
-                              label: 'UI Density (Table Rows & Inputs)',
-                              value: prefs.uiDensity,
-                              prefs: prefs,
-                              items: const [
-                                DropdownMenuItem(value: 'compact', child: Text('Compact (Dense Excel View)')),
-                                DropdownMenuItem(value: 'standard', child: Text('Standard (Balanced)')),
-                                DropdownMenuItem(value: 'comfortable', child: Text('Comfortable (Spacious)')),
-                              ],
-                              onChanged: (v) {
-                                if (v != null) state.updatePreferences(prefs.copyWith(uiDensity: v));
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text('Font Scale', style: TextStyle(fontWeight: FontWeight.w600, fontSize: AppTheme.scaled(12, prefs))),
-                                Text('${(prefs.fontScale * 100).round()}%', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
-                              ],
-                            ),
-                            Slider(
-                              value: prefs.fontScale.clamp(0.80, 1.30),
-                              min: 0.80,
-                              max: 1.30,
-                              divisions: 10,
-                              onChanged: (v) => state.updatePreferences(prefs.copyWith(fontScale: double.parse(v.toStringAsFixed(2)))),
-                            ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text('Corner Radius', style: TextStyle(fontWeight: FontWeight.w600, fontSize: AppTheme.scaled(12, prefs))),
-                                Text('${prefs.borderRadius.round()} px', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
-                              ],
-                            ),
-                            Slider(
-                              value: prefs.borderRadius.clamp(4.0, 18.0),
-                              min: 4,
-                              max: 18,
-                              divisions: 14,
-                              onChanged: (v) => state.updatePreferences(prefs.copyWith(borderRadius: v.roundToDouble())),
-                            ),
-                            const SizedBox(height: 12),
-                            // Live Preview Box
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: AppTheme.surfaceSubtle(context, prefs),
-                                borderRadius: BorderRadius.circular(prefs.borderRadius),
-                                border: Border.all(color: AppTheme.border(context, prefs)),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('Live Preview', style: TextStyle(fontSize: AppTheme.scaled(11, prefs), fontWeight: FontWeight.w700, color: AppTheme.textSecondary(context, prefs))),
-                                  const SizedBox(height: 8),
-                                  Wrap(
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    crossAxisAlignment: WrapCrossAlignment.center,
-                                    children: [
-                                      AppStatChip(label: 'Total', value: '${prefs.currencySymbol}16,500', color: accent, prefs: prefs),
-                                      AppStatusBadge(status: AppStrings.statusPaid, prefs: prefs),
-                                      AppStatusBadge(status: AppStrings.statusPartial, prefs: prefs),
-                                      AppStatusBadge(status: AppStrings.statusUnpaid, prefs: prefs),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                    AppDropdown<String>(
+                      label: 'Theme Palette',
+                      value: AppTheme.themeLabels.containsKey(prefs.themeMode) ? prefs.themeMode : 'slate_dark',
+                      prefs: prefs,
+                      items: AppTheme.themeLabels.entries
+                          .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) state.updatePreferences(prefs.copyWith(themeMode: v));
+                      },
                     ),
-                    const SizedBox(width: 16),
-                    // Right Column: Accent Colors & Business Branding
-                    Expanded(
-                      child: _panel(
-                        context,
-                        prefs,
-                        title: 'Accent Colors & Business Branding',
-                        icon: Icons.color_lens_rounded,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Accent Color Palette', style: TextStyle(fontSize: AppTheme.scaled(12, prefs), fontWeight: FontWeight.w600, color: AppTheme.textSecondary(context, prefs))),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                for (final hex in AppTheme.accentPalette)
-                                  InkWell(
-                                    borderRadius: BorderRadius.circular(8),
-                                    onTap: () {
-                                      _hexCtrl.text = hex;
-                                      _syncedHex = hex;
-                                      state.updatePreferences(prefs.copyWith(accentColorHex: hex));
-                                    },
-                                    child: Container(
-                                      width: 30,
-                                      height: 30,
-                                      decoration: BoxDecoration(
-                                        color: AppTheme.parseColor(hex),
-                                        borderRadius: BorderRadius.circular(7),
-                                        border: Border.all(
-                                          color: prefs.accentColorHex.toUpperCase() == hex.toUpperCase()
-                                              ? (prefs.isDark ? Colors.white : Colors.black)
-                                              : Colors.transparent,
-                                          width: 2.2,
-                                        ),
-                                      ),
-                                      child: prefs.accentColorHex.toUpperCase() == hex.toUpperCase()
-                                          ? Icon(Icons.check_rounded, size: 16, color: AppTheme.contrastText(AppTheme.parseColor(hex)))
-                                          : null,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                SizedBox(width: 140, child: AppTextField(label: 'Custom Hex', controller: _hexCtrl, prefs: prefs)),
-                                const SizedBox(width: 8),
-                                ElevatedButton(
-                                  onPressed: () {
-                                    var h = _hexCtrl.text.trim();
-                                    if (!h.startsWith('#')) h = '#$h';
-                                    if (RegExp(r'^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$').hasMatch(h)) {
-                                      final upper = h.toUpperCase();
-                                      _syncedHex = upper;
-                                      state.updatePreferences(prefs.copyWith(accentColorHex: upper));
-                                    } else {
-                                      AppSnackBar.showError(context, message: 'Invalid 6-digit hex code (e.g. #6366F1).');
-                                    }
-                                  },
-                                  child: const Text('Apply'),
-                                ),
-                              ],
-                            ),
-                            const Divider(height: 24),
-                            Row(
-                              children: [
-                                Expanded(flex: 3, child: AppTextField(label: 'Company Name (PDF Header)', controller: _companyCtrl, prefs: prefs)),
-                                const SizedBox(width: 10),
-                                Expanded(child: AppTextField(label: 'Currency', controller: _currencyCtrl, prefs: prefs)),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Expanded(child: AppTextField(label: 'Phone', controller: _phoneCtrl, prefs: prefs)),
-                                const SizedBox(width: 10),
-                                Expanded(child: AppTextField(label: 'GSTIN', controller: _gstCtrl, prefs: prefs)),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            AppTextField(label: 'Company Address', controller: _addressCtrl, prefs: prefs),
-                            const SizedBox(height: 10),
-                            AppTextField(label: 'PDF Footer Note', controller: _footerCtrl, prefs: prefs),
-                          ],
-                        ),
+                    const SizedBox(height: 14),
+                    AppDropdown<String>(
+                      label: 'UI Density (Table Rows & Inputs)',
+                      value: prefs.uiDensity,
+                      prefs: prefs,
+                      items: const [
+                        DropdownMenuItem(value: 'compact', child: Text('Compact (Dense Excel View)')),
+                        DropdownMenuItem(value: 'standard', child: Text('Standard (Balanced)')),
+                        DropdownMenuItem(value: 'comfortable', child: Text('Comfortable (Spacious)')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) state.updatePreferences(prefs.copyWith(uiDensity: v));
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Font Scale', style: TextStyle(fontWeight: FontWeight.w600, fontSize: AppTheme.scaled(12, prefs, context))),
+                        Text('${(prefs.fontScale * 100).round()}%', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
+                      ],
+                    ),
+                    Slider(
+                      value: prefs.fontScale.clamp(0.80, 1.30),
+                      min: 0.80,
+                      max: 1.30,
+                      divisions: 10,
+                      onChanged: (v) => state.updatePreferences(prefs.copyWith(fontScale: double.parse(v.toStringAsFixed(2)))),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Corner Radius', style: TextStyle(fontWeight: FontWeight.w600, fontSize: AppTheme.scaled(12, prefs, context))),
+                        Text('${prefs.borderRadius.round()} px', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
+                      ],
+                    ),
+                    Slider(
+                      value: prefs.borderRadius.clamp(4.0, 18.0),
+                      min: 4,
+                      max: 18,
+                      divisions: 14,
+                      onChanged: (v) => state.updatePreferences(prefs.copyWith(borderRadius: v.roundToDouble())),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceSubtle(context, prefs),
+                        borderRadius: BorderRadius.circular(prefs.borderRadius),
+                        border: Border.all(color: AppTheme.border(context, prefs)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Live Preview', style: TextStyle(fontSize: AppTheme.scaled(11, prefs, context), fontWeight: FontWeight.w700, color: AppTheme.textSecondary(context, prefs))),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              AppStatChip(label: 'Total', value: '${prefs.currencySymbol}16,500', color: accent, prefs: prefs),
+                              AppStatusBadge(status: AppStrings.statusPaid, prefs: prefs),
+                              AppStatusBadge(status: AppStrings.statusPartial, prefs: prefs),
+                              AppStatusBadge(status: AppStrings.statusUnpaid, prefs: prefs),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ],
-            ),
+              );
+
+              final rightPanel = _panel(
+                context,
+                prefs,
+                title: 'Accent Colors & Business Branding',
+                icon: Icons.color_lens_rounded,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Accent Color Palette', style: TextStyle(fontSize: AppTheme.scaled(12, prefs, context), fontWeight: FontWeight.w600, color: AppTheme.textSecondary(context, prefs))),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        for (final hex in AppTheme.accentPalette)
+                          InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () {
+                              _hexCtrl.text = hex;
+                              _syncedHex = hex;
+                              state.updatePreferences(prefs.copyWith(accentColorHex: hex));
+                            },
+                            child: Container(
+                              width: 30,
+                              height: 30,
+                              decoration: BoxDecoration(
+                                color: AppTheme.parseColor(hex),
+                                borderRadius: BorderRadius.circular(7),
+                                border: Border.all(
+                                  color: prefs.accentColorHex.toUpperCase() == hex.toUpperCase()
+                                      ? (prefs.isDark ? Colors.white : Colors.black)
+                                      : Colors.transparent,
+                                  width: 2.2,
+                                ),
+                              ),
+                              child: prefs.accentColorHex.toUpperCase() == hex.toUpperCase()
+                                  ? Icon(Icons.check_rounded, size: 16, color: AppTheme.contrastText(AppTheme.parseColor(hex)))
+                                  : null,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.end,
+                      children: [
+                        SizedBox(width: 140, child: AppTextField(label: 'Custom Hex', controller: _hexCtrl, prefs: prefs)),
+                        ElevatedButton(
+                          onPressed: () {
+                            var h = _hexCtrl.text.trim();
+                            if (!h.startsWith('#')) h = '#$h';
+                            if (RegExp(r'^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$').hasMatch(h)) {
+                              final upper = h.toUpperCase();
+                              _syncedHex = upper;
+                              state.updatePreferences(prefs.copyWith(accentColorHex: upper));
+                            } else {
+                              AppSnackBar.showError(context, message: 'Invalid 6-digit hex code (e.g. #6366F1).');
+                            }
+                          },
+                          child: const Text('Apply'),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 24),
+                    Row(
+                      children: [
+                        Expanded(flex: 3, child: AppTextField(label: 'Company Name (PDF Header)', controller: _companyCtrl, prefs: prefs)),
+                        const SizedBox(width: 10),
+                        Expanded(child: AppTextField(label: 'Currency', controller: _currencyCtrl, prefs: prefs)),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(child: AppTextField(label: 'Phone', controller: _phoneCtrl, prefs: prefs)),
+                        const SizedBox(width: 10),
+                        Expanded(child: AppTextField(label: 'GSTIN', controller: _gstCtrl, prefs: prefs)),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    AppTextField(label: 'Company Address', controller: _addressCtrl, prefs: prefs),
+                    const SizedBox(height: 10),
+                    AppTextField(label: 'PDF Footer Note', controller: _footerCtrl, prefs: prefs),
+                  ],
+                ),
+              );
+
+              return SingleChildScrollView(
+                padding: const EdgeInsets.all(18),
+                child: narrow
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [leftPanel, const SizedBox(height: 16), rightPanel],
+                      )
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: leftPanel),
+                          const SizedBox(width: 16),
+                          Expanded(child: rightPanel),
+                        ],
+                      ),
+              );
+            },
           ),
         ),
       ],

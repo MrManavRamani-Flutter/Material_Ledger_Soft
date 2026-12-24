@@ -19,3 +19,4 @@ class ChallanSummary {
   double get remainingAmount => (totalAmount - paidAmount).clamp(0.0, double.infinity);
   String get status => MaterialEntry.deriveStatus(totalAmount, paidAmount);
 }
+

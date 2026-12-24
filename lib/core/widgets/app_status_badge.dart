@@ -3,7 +3,7 @@ import '../../models/app_preferences.dart';
 import '../constants/app_strings.dart';
 import '../theme/app_theme.dart';
 
-/// Color-coded payment status pill badge.
+/// Color-coded payment status pill badge that scales cleanly without clipping.
 class AppStatusBadge extends StatelessWidget {
   final String status;
   final AppPreferences prefs;
@@ -21,24 +21,25 @@ class AppStatusBadge extends StatelessWidget {
       color = AppTheme.dangerRed;
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
-      ),
-      child: Text(
-        status,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: AppTheme.scaled(10.5, prefs),
-          fontWeight: FontWeight.w700,
-          color: color,
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: color.withValues(alpha: 0.45)),
+        ),
+        child: Text(
+          status,
+          softWrap: false,
+          style: TextStyle(
+            fontSize: AppTheme.scaled(10.5, prefs, context),
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
         ),
       ),
     );
   }
 }
-

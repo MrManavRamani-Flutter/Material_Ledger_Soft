@@ -97,14 +97,16 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
         final supItems = state.items.where((m) => m.supplierName.toLowerCase() == s.name.toLowerCase()).toList();
         return [
           Text('#${s.id ?? "-"}'),
-          Text(s.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
-          Text(s.city.isEmpty ? '-' : s.city, overflow: TextOverflow.ellipsis),
-          Text(s.phone.isEmpty ? '-' : s.phone, overflow: TextOverflow.ellipsis),
-          Text(s.gstNo.isEmpty ? '-' : s.gstNo, overflow: TextOverflow.ellipsis),
+          Text(s.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text(s.city.isEmpty ? '-' : s.city),
+          Text(s.phone.isEmpty ? '-' : s.phone),
+          Text(s.gstNo.isEmpty ? '-' : s.gstNo),
           Text('₹${NumberFormat('#,##,##0.00').format(paid)}', style: const TextStyle(color: AppTheme.successGreen)),
           Text('₹${NumberFormat('#,##,##0.00').format(due)}', style: const TextStyle(color: AppTheme.dangerRed, fontWeight: FontWeight.bold)),
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          Wrap(
+            spacing: 2,
+            runSpacing: 2,
+            alignment: WrapAlignment.center,
             children: [
               IconButton(
                 padding: EdgeInsets.zero,
@@ -172,7 +174,7 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
         return [
           Text('#${p.id ?? "-"}'),
           Text(p.category, style: TextStyle(color: accent, fontWeight: FontWeight.w600)),
-          Text(p.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold)),
           Text(p.unit),
           Text(p.defaultMm > 0 ? '${p.defaultMm}' : '-'),
           Text(p.defaultMtr > 0 ? '${p.defaultMtr}' : '-'),

@@ -19,9 +19,9 @@ import '../../core/widgets/excel_grid_table.dart';
 import '../../models/app_preferences.dart';
 import '../../models/material_entry.dart';
 import '../../providers/material_state.dart';
-import 'add_edit_material_dialog.dart';
 import 'add_material_batch_screen.dart';
-import 'challan_details_dialog.dart';
+import 'challan_details_screen.dart';
+import 'material_form_screen.dart';
 
 /// Zero-horizontal-scroll Excel Material Sheet with 2nd-line category tabs,
 /// inline cascading filters, and visual grouping for same Date+Challan+Supplier+Category.
@@ -238,108 +238,121 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Line 1: Title + Search + Actions
-              Row(
+              // Line 1: Title + Search + Actions (Responsive Wrap)
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
                 children: [
-                  Icon(Icons.inventory_2_rounded, size: 18, color: accent),
-                  const SizedBox(width: 8),
-                  Text(
-                    widget.lockedCategory == null ? 'All Materials Ledger' : '${widget.lockedCategory} Register',
-                    style: TextStyle(fontSize: AppTheme.scaled(15, prefs), fontWeight: FontWeight.w800),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.inventory_2_rounded, size: 18, color: accent),
+                      const SizedBox(width: 8),
+                      Text(
+                        widget.lockedCategory == null ? 'All Materials Ledger' : '${widget.lockedCategory} Register',
+                        style: TextStyle(fontSize: AppTheme.scaled(15, prefs, context), fontWeight: FontWeight.w800),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 14),
-                  SizedBox(
-                    width: 250,
-                    child: Autocomplete<String>(
-                      optionsBuilder: (tv) {
-                        final q = tv.text.trim().toLowerCase();
-                        if (q.isEmpty) return searchSuggestions.take(12);
-                        return searchSuggestions.where((s) => s.toLowerCase().contains(q)).take(12);
-                      },
-                      onSelected: (sel) => setState(() {
-                        _searchCtrl.text = sel;
-                        _page = 1;
-                      }),
-                      fieldViewBuilder: (ctx, ctrl, fn, onSubmit) {
-                        if (ctrl.text != _searchCtrl.text) ctrl.text = _searchCtrl.text;
-                        return TextField(
-                          controller: ctrl,
-                          focusNode: fn,
-                          onChanged: (v) => setState(() {
-                            _searchCtrl.text = v;
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: AppTheme.isCompactScreen(context) ? 190 : 240,
+                        child: Autocomplete<String>(
+                          optionsBuilder: (tv) {
+                            final q = tv.text.trim().toLowerCase();
+                            if (q.isEmpty) return searchSuggestions.take(12);
+                            return searchSuggestions.where((s) => s.toLowerCase().contains(q)).take(12);
+                          },
+                          onSelected: (sel) => setState(() {
+                            _searchCtrl.text = sel;
                             _page = 1;
                           }),
-                          decoration: InputDecoration(
-                            hintText: 'Search Challan, Party, Item...',
-                            prefixIcon: const Icon(Icons.search_rounded, size: 16),
-                            suffixIcon: _searchCtrl.text.isNotEmpty
-                                ? IconButton(
-                                    icon: const Icon(Icons.close_rounded, size: 15),
-                                    onPressed: () {
-                                      ctrl.clear();
-                                      setState(() {
-                                        _searchCtrl.clear();
-                                        _page = 1;
-                                      });
-                                    },
-                                  )
-                                : null,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const Spacer(),
-                  ElevatedButton.icon(
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => AddMaterialBatchScreen(initialCategory: _effectiveCategory)),
-                    ),
-                    icon: const Icon(Icons.add_rounded, size: 16),
-                    label: const Text(AppStrings.btnAddMaterial),
-                    style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    onPressed: rows.isEmpty
-                        ? null
-                        : () => MaterialPdfService.openPreviewDialog(
-                              context,
-                              title: 'Material Register ($_effectiveCategory)',
-                              subtitle: '$safeParty • $safeProduct • $_statusFilter',
-                              items: rows,
-                              prefs: prefs,
-                            ),
-                    icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
-                    label: const Text(AppStrings.btnPdfPreview),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    onPressed: rows.isEmpty ? null : () => _exportExcel(rows),
-                    icon: const Icon(Icons.table_view_rounded, size: 16),
-                    label: const Text(AppStrings.btnExportExcel),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    onPressed: () => setState(() => _showFilters = !_showFilters),
-                    icon: Icon(_showFilters ? Icons.filter_alt_off_rounded : Icons.tune_rounded, size: 16),
-                    label: Text(_activeFilterCount > 0 ? '${AppStrings.btnFilters} ($_activeFilterCount)' : AppStrings.btnFilters),
-                    style: _showFilters || _activeFilterCount > 0
-                        ? OutlinedButton.styleFrom(
-                            foregroundColor: accent,
-                            side: BorderSide(color: accent),
-                          )
-                        : null,
+                          fieldViewBuilder: (ctx, ctrl, fn, onSubmit) {
+                            if (ctrl.text != _searchCtrl.text) ctrl.text = _searchCtrl.text;
+                            return TextField(
+                              controller: ctrl,
+                              focusNode: fn,
+                              onChanged: (v) => setState(() {
+                                _searchCtrl.text = v;
+                                _page = 1;
+                              }),
+                              decoration: InputDecoration(
+                                hintText: 'Search Challan, Party, Item...',
+                                prefixIcon: const Icon(Icons.search_rounded, size: 16),
+                                suffixIcon: _searchCtrl.text.isNotEmpty
+                                    ? IconButton(
+                                        icon: const Icon(Icons.close_rounded, size: 15),
+                                        onPressed: () {
+                                          ctrl.clear();
+                                          setState(() {
+                                            _searchCtrl.clear();
+                                            _page = 1;
+                                          });
+                                        },
+                                      )
+                                    : null,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      ElevatedButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => AddMaterialBatchScreen(initialCategory: _effectiveCategory)),
+                        ),
+                        icon: const Icon(Icons.add_rounded, size: 16),
+                        label: const Text(AppStrings.btnAddMaterial),
+                        style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: rows.isEmpty
+                            ? null
+                            : () => MaterialPdfService.openPreviewDialog(
+                                  context,
+                                  title: 'Material Register ($_effectiveCategory)',
+                                  subtitle: '$safeParty • $safeProduct • $_statusFilter',
+                                  items: rows,
+                                  prefs: prefs,
+                                ),
+                        icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
+                        label: const Text(AppStrings.btnPdfPreview),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: rows.isEmpty ? null : () => _exportExcel(rows),
+                        icon: const Icon(Icons.table_view_rounded, size: 16),
+                        label: const Text(AppStrings.btnExportExcel),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => setState(() => _showFilters = !_showFilters),
+                        icon: Icon(_showFilters ? Icons.filter_alt_off_rounded : Icons.tune_rounded, size: 16),
+                        label: Text(_activeFilterCount > 0 ? '${AppStrings.btnFilters} ($_activeFilterCount)' : AppStrings.btnFilters),
+                        style: _showFilters || _activeFilterCount > 0
+                            ? OutlinedButton.styleFrom(
+                                foregroundColor: accent,
+                                side: BorderSide(color: accent),
+                              )
+                            : null,
+                      ),
+                    ],
                   ),
                 ],
               ),
               const SizedBox(height: 10),
-              // Line 2: 4 Category Tabs + Live Summary Chips
-              Row(
+              // Line 2: 4 Category Tabs + Live Summary Chips (Responsive Wrap)
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
                 children: [
-                  if (widget.lockedCategory == null)
-                    _buildCategoryTabs(state, prefs, accent),
-                  const Spacer(),
+                  if (widget.lockedCategory == null) _buildCategoryTabs(state, prefs, accent),
                   Wrap(
                     spacing: 8,
                     runSpacing: 6,
@@ -355,26 +368,29 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
             ],
           ),
         ),
-        // Collapsible Inline Filter Bar
+        // Collapsible Inline Filter Bar (Responsive Wrap)
         if (_showFilters)
           Container(
+            width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
               color: AppTheme.surfaceSubtle(context, prefs),
               border: Border(bottom: BorderSide(color: AppTheme.border(context, prefs))),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.end,
               children: [
-                Expanded(
-                  flex: 2,
+                SizedBox(
+                  width: 220,
                   child: AppDropdown<String>(
                     label: 'Supplier / Party',
                     value: safeParty,
                     prefs: prefs,
                     items: [
                       const DropdownMenuItem(value: 'All Suppliers', child: Text('All Suppliers')),
-                      ...partyOptions.map((s) => DropdownMenuItem(value: s, child: Text(s, overflow: TextOverflow.ellipsis))),
+                      ...partyOptions.map((s) => DropdownMenuItem(value: s, child: Text(s))),
                     ],
                     onChanged: (v) {
                       final nextParty = v ?? 'All Suppliers';
@@ -391,16 +407,15 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
                     },
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
+                SizedBox(
+                  width: 220,
                   child: AppDropdown<String>(
                     label: 'Material / Product',
                     value: safeProduct,
                     prefs: prefs,
                     items: [
                       const DropdownMenuItem(value: 'All Materials', child: Text('All Materials')),
-                      ...productOptions.map((p) => DropdownMenuItem(value: p, child: Text(p, overflow: TextOverflow.ellipsis))),
+                      ...productOptions.map((p) => DropdownMenuItem(value: p, child: Text(p))),
                     ],
                     onChanged: (v) => setState(() {
                       _productFilter = v ?? 'All Materials';
@@ -408,8 +423,8 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
                     }),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
+                SizedBox(
+                  width: 150,
                   child: AppDropdown<String>(
                     label: AppStrings.colStatus,
                     value: _statusFilter,
@@ -426,7 +441,6 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
                     }),
                   ),
                 ),
-                const SizedBox(width: 10),
                 OutlinedButton.icon(
                   onPressed: () async {
                     final picked = await showDateRangePicker(
@@ -447,7 +461,6 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
                       ? 'All Dates'
                       : '${DateParseUtils.formatDmy(_dateRange!.start)} → ${DateParseUtils.formatDmy(_dateRange!.end)}'),
                 ),
-                const SizedBox(width: 8),
                 TextButton.icon(
                   onPressed: _resetFilters,
                   icon: const Icon(Icons.clear_all_rounded, size: 16),
@@ -569,54 +582,52 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
     ].join(' • ');
 
     return [
-      Text('#${m.id ?? "-"}', style: TextStyle(fontSize: AppTheme.scaled(11, prefs), color: AppTheme.textSecondary(context, prefs))),
+      Text('#${m.id ?? "-"}', style: TextStyle(fontSize: AppTheme.scaled(11, prefs, context), color: AppTheme.textSecondary(context, prefs))),
       Text(
         groupedWithPrev ? '' : DateParseUtils.formatDmy(m.date),
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: AppTheme.scaled(11.5, prefs)),
+        style: TextStyle(fontSize: AppTheme.scaled(11.5, prefs, context)),
       ),
       groupedWithPrev
-          ? Text('↳', style: TextStyle(fontSize: AppTheme.scaled(12, prefs), color: AppTheme.textSecondary(context, prefs)))
+          ? Text('↳', style: TextStyle(fontSize: AppTheme.scaled(12, prefs, context), color: AppTheme.textSecondary(context, prefs)))
           : InkWell(
-              onTap: () => showDialog(context: context, builder: (_) => ChallanDetailsDialog(challanNo: m.challanNo, supplierName: m.supplierName)),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChallanDetailsScreen(challanNo: m.challanNo, supplierName: m.supplierName))),
               child: Text(
                 m.challanNo.isEmpty ? '-' : m.challanNo,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontWeight: FontWeight.bold, color: accent, fontSize: AppTheme.scaled(11.5, prefs)),
+                style: TextStyle(fontWeight: FontWeight.bold, color: accent, fontSize: AppTheme.scaled(11.5, prefs, context)),
               ),
             ),
       Text(
         groupedWithPrev ? '' : m.supplierName,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: AppTheme.scaled(11.5, prefs), fontWeight: FontWeight.w600),
+        style: TextStyle(fontSize: AppTheme.scaled(11.5, prefs, context), fontWeight: FontWeight.w600),
       ),
       Text(
         groupedWithPrev ? '' : m.category,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: AppTheme.scaled(11, prefs)),
+        style: TextStyle(fontSize: AppTheme.scaled(11, prefs, context)),
       ),
-      Text(m.productName, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, fontSize: AppTheme.scaled(11.5, prefs))),
-      Text(specs.isEmpty ? '-' : specs, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: AppTheme.scaled(10.5, prefs), color: AppTheme.textSecondary(context, prefs))),
-      Text('${m.qty}', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: AppTheme.scaled(11.5, prefs))),
-      Text('$cur${m.rate.toStringAsFixed(0)}', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: AppTheme.scaled(11.5, prefs))),
-      Text('$cur${m.amount.toStringAsFixed(0)}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppTheme.scaled(11.5, prefs))),
-      Text('$cur${m.paidAmount.toStringAsFixed(0)}', overflow: TextOverflow.ellipsis, style: TextStyle(color: AppTheme.successGreen, fontSize: AppTheme.scaled(11.5, prefs))),
-      Text('$cur${m.remainingAmount.toStringAsFixed(0)}', overflow: TextOverflow.ellipsis, style: TextStyle(color: AppTheme.dangerRed, fontSize: AppTheme.scaled(11.5, prefs))),
+      Text(m.productName, style: TextStyle(fontWeight: FontWeight.w600, fontSize: AppTheme.scaled(11.5, prefs, context))),
+      Text(specs.isEmpty ? '-' : specs, style: TextStyle(fontSize: AppTheme.scaled(10.5, prefs, context), color: AppTheme.textSecondary(context, prefs))),
+      Text('${m.qty}', style: TextStyle(fontSize: AppTheme.scaled(11.5, prefs, context))),
+      Text('$cur${m.rate.toStringAsFixed(0)}', style: TextStyle(fontSize: AppTheme.scaled(11.5, prefs, context))),
+      Text('$cur${m.amount.toStringAsFixed(0)}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppTheme.scaled(11.5, prefs, context))),
+      Text('$cur${m.paidAmount.toStringAsFixed(0)}', style: TextStyle(color: AppTheme.successGreen, fontSize: AppTheme.scaled(11.5, prefs, context))),
+      Text('$cur${m.remainingAmount.toStringAsFixed(0)}', style: TextStyle(color: AppTheme.dangerRed, fontSize: AppTheme.scaled(11.5, prefs, context))),
       AppStatusBadge(status: m.paymentStatus, prefs: prefs),
-      Row(
-        mainAxisSize: MainAxisSize.min,
+      Wrap(
+        spacing: 2,
+        runSpacing: 2,
+        alignment: WrapAlignment.center,
         children: [
           IconButton(
             tooltip: 'Edit Material',
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+            constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
             icon: const Icon(Icons.edit_outlined, size: 15),
-            onPressed: () => showDialog(context: context, builder: (_) => AddEditMaterialDialog(existing: m)),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MaterialFormScreen(existing: m))),
           ),
           IconButton(
             tooltip: 'Delete Material',
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+            constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
             icon: const Icon(Icons.delete_outline, size: 15, color: AppTheme.dangerRed),
             onPressed: () async {
               final ok = await AppConfirmDialog.show(

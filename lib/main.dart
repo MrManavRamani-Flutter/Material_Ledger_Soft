@@ -39,6 +39,15 @@ class _MaterialLedgerAppState extends State<MaterialLedgerApp> {
       title: AppStrings.appTitle,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.buildTheme(prefs),
+      builder: (ctx, child) {
+        final vp = AppTheme.viewportFactor(ctx);
+        return MediaQuery(
+          data: MediaQuery.of(ctx).copyWith(
+            textScaler: TextScaler.linear(vp),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: _booted
           ? const _MainShell()
           : SplashScreen(onReady: () => setState(() => _booted = true)),

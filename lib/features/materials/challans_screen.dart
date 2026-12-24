@@ -14,7 +14,7 @@ import '../../core/widgets/app_stat_chip.dart';
 import '../../core/widgets/app_status_badge.dart';
 import '../../core/widgets/excel_grid_table.dart';
 import '../../providers/material_state.dart';
-import 'challan_details_dialog.dart';
+import 'challan_details_screen.dart';
 import 'challan_form_screen.dart';
 
 /// Zero-horizontal-scroll Excel Challan Register with Add, Update, Payment, PDF & Delete.
@@ -137,37 +137,39 @@ class _ChallansScreenState extends State<ChallansScreen> {
               return [
                 Text(DateParseUtils.formatDmy(ch.date)),
                 Text('#${ch.challanNo.isEmpty ? "-" : ch.challanNo}', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
-                Text(ch.supplierName, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text(ch.supplierName, style: const TextStyle(fontWeight: FontWeight.w600)),
                 Text('${ch.items.length}'),
                 Text('$cur${fmt.format(ch.totalAmount)}', style: const TextStyle(fontWeight: FontWeight.bold)),
                 Text('$cur${fmt.format(ch.paidAmount)}', style: const TextStyle(color: AppTheme.successGreen)),
                 Text('$cur${fmt.format(ch.remainingAmount)}', style: const TextStyle(color: AppTheme.dangerRed)),
                 AppStatusBadge(status: ch.status, prefs: prefs),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+                Wrap(
+                  spacing: 2,
+                  runSpacing: 2,
+                  alignment: WrapAlignment.center,
                   children: [
                     IconButton(
                       tooltip: 'Update Challan',
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                      icon: const Icon(Icons.edit_outlined, size: 16),
+                      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                      icon: const Icon(Icons.edit_outlined, size: 15),
                       onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChallanFormScreen(existing: ch))),
                     ),
                     IconButton(
                       tooltip: 'Manage Payment',
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                      icon: Icon(Icons.payments_outlined, size: 16, color: accent),
-                      onPressed: () => showDialog(
-                        context: context,
-                        builder: (_) => ChallanDetailsDialog(challanNo: ch.challanNo, supplierName: ch.supplierName),
+                      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                      icon: Icon(Icons.payments_outlined, size: 15, color: accent),
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => ChallanDetailsScreen(challanNo: ch.challanNo, supplierName: ch.supplierName)),
                       ),
                     ),
                     IconButton(
                       tooltip: AppStrings.btnPdfPreview,
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                      icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
+                      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                      icon: const Icon(Icons.picture_as_pdf_rounded, size: 15),
                       onPressed: () => MaterialPdfService.openPreviewDialog(
                         context,
                         title: 'Challan #${ch.challanNo}',
@@ -179,8 +181,8 @@ class _ChallansScreenState extends State<ChallansScreen> {
                     IconButton(
                       tooltip: 'Delete Challan',
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                      icon: const Icon(Icons.delete_outline_rounded, size: 16, color: AppTheme.dangerRed),
+                      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 15, color: AppTheme.dangerRed),
                       onPressed: () async {
                         final ok = await AppConfirmDialog.show(
                           context,

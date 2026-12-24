@@ -4,12 +4,13 @@ import '../core/database/schema/db_schema.dart';
 class AppPreferences {
   static const List<String> validThemes = [
     'slate_dark',
-    'obsidian_gold',
+    'charcoal_violet',
     'nordic_blue',
+    'obsidian_gold',
     'espresso_dark',
+    'crimson_night',
     'warm_light',
     'soft_light',
-    'teal_dark',
   ];
 
   final String companyName;
@@ -89,6 +90,11 @@ class AppPreferences {
     const def = AppPreferences();
     final rawTheme = (map[SettingsCols.themeMode] ?? def.themeMode).toString();
     final safeTheme = validThemes.contains(rawTheme) ? rawTheme : def.themeMode;
+    final rawAccent = (map[SettingsCols.accentColorHex] ?? def.accentColorHex).toString();
+    // Migrate legacy green/teal accent if still stored from v1.1.0
+    final safeAccent = (rawAccent.toUpperCase() == '#0D9488' && !validThemes.contains(rawTheme))
+        ? def.accentColorHex
+        : rawAccent;
     final rawDensity = (map[SettingsCols.uiDensity] ?? def.uiDensity).toString();
     final safeDensity = ['compact', 'standard', 'comfortable'].contains(rawDensity) ? rawDensity : def.uiDensity;
 
@@ -99,7 +105,7 @@ class AppPreferences {
       companyGst: (map[SettingsCols.companyGst] ?? def.companyGst).toString(),
       currencySymbol: (map[SettingsCols.currencySymbol] ?? def.currencySymbol).toString(),
       themeMode: safeTheme,
-      accentColorHex: (map[SettingsCols.accentColorHex] ?? def.accentColorHex).toString(),
+      accentColorHex: safeAccent,
       fontScale: ((map[SettingsCols.fontScale] as num?)?.toDouble() ?? def.fontScale).clamp(0.80, 1.30),
       uiDensity: safeDensity,
       borderRadius: ((map[SettingsCols.borderRadius] as num?)?.toDouble() ?? def.borderRadius).clamp(4.0, 18.0),
