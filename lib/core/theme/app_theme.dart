@@ -176,11 +176,11 @@ abstract final class AppTheme {
   static EdgeInsets cellPadding(AppPreferences prefs) {
     switch (prefs.uiDensity) {
       case 'compact':
-        return const EdgeInsets.symmetric(horizontal: 7, vertical: 4);
+        return const EdgeInsets.symmetric(horizontal: 10, vertical: 10);
       case 'comfortable':
-        return const EdgeInsets.symmetric(horizontal: 12, vertical: 9);
+        return const EdgeInsets.symmetric(horizontal: 14, vertical: 14);
       default:
-        return const EdgeInsets.symmetric(horizontal: 9, vertical: 6);
+        return const EdgeInsets.symmetric(horizontal: 12, vertical: 12);
     }
   }
 
@@ -304,19 +304,22 @@ abstract final class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         isDense: true,
+        filled: true,
+        fillColor: surface,
         contentPadding: cellPadding(prefs),
+        constraints: const BoxConstraints(minHeight: 40),
         hintStyle: TextStyle(fontSize: s(11.5), color: subCol),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius),
-          borderSide: BorderSide(color: borderCol),
+          borderSide: BorderSide(color: borderCol, width: 1.2),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius),
-          borderSide: BorderSide(color: borderCol),
+          borderSide: BorderSide(color: borderCol, width: 1.2),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius),
-          borderSide: BorderSide(color: accent, width: 1.6),
+          borderSide: BorderSide(color: accent, width: 1.8),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
