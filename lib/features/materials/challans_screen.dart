@@ -154,14 +154,18 @@ class _ChallansScreenState extends State<ChallansScreen> {
       }
     });
 
-    final totalPages = _rowsPerPage <= 0 ? 1 : (list.isEmpty ? 1 : ((list.length - 1) ~/ _rowsPerPage) + 1);
+    final allFilteredItems = list.expand((c) => c.items).toList();
+    final activeTotal = _itemView ? allFilteredItems.length : list.length;
+    final totalPages = _rowsPerPage <= 0 ? 1 : (activeTotal == 0 ? 1 : ((activeTotal - 1) ~/ _rowsPerPage) + 1);
     final safePage = _page.clamp(1, totalPages);
     final paged = _rowsPerPage <= 0 ? list : list.skip((safePage - 1) * _rowsPerPage).take(_rowsPerPage).toList();
+    final pagedItems = _rowsPerPage <= 0
+        ? allFilteredItems
+        : allFilteredItems.skip((safePage - 1) * _rowsPerPage).take(_rowsPerPage).toList();
 
     final sumTotal = list.fold<double>(0.0, (s, c) => s + c.totalAmount);
     final sumPaid = list.fold<double>(0.0, (s, c) => s + c.paidAmount);
     final sumDue = list.fold<double>(0.0, (s, c) => s + c.remainingAmount);
-    final allFilteredItems = list.expand((c) => c.items).toList();
 
     return Column(
       children: [
@@ -434,7 +438,7 @@ class _ChallansScreenState extends State<ChallansScreen> {
                 border: Border.all(color: AppTheme.border(context, prefs)),
               ),
               child: _itemView
-                  ? _buildItemWiseTable(context, state, prefs, accent, cur, allFilteredItems)
+                  ? _buildItemWiseTable(context, state, prefs, accent, cur, pagedItems)
                   : ExcelGridTable(
                       prefs: prefs,
                       emptyMessage: 'No challans match the active filters.',
@@ -536,7 +540,7 @@ class _ChallansScreenState extends State<ChallansScreen> {
         AppPaginationBar(
           currentPage: safePage,
           totalPages: totalPages,
-          totalItems: list.length,
+          totalItems: activeTotal,
           rowsPerPage: _rowsPerPage,
           prefs: prefs,
           onPageChanged: (p) => setState(() => _page = p),

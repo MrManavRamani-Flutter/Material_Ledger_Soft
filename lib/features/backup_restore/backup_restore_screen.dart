@@ -148,65 +148,75 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          // Full-Width 2-Column Export / Restore Row
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _card(
-                  context,
-                  prefs,
-                  title: 'Export Material Backup (.json)',
-                  subtitle: 'Creates a portable JSON snapshot of all Materials, Suppliers, Catalog & Theme Settings.',
-                  child: ElevatedButton.icon(
-                    onPressed: _busy ? null : () => _export(state),
-                    icon: const Icon(Icons.download_rounded, size: 18),
-                    label: const Text(AppStrings.btnCreateBackup),
-                    style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
-                  ),
+          // Full-Width Responsive Export / Restore Row
+          LayoutBuilder(
+            builder: (ctx, c) {
+              final narrow = c.maxWidth < 780;
+              final exportCard = _card(
+                context,
+                prefs,
+                title: 'Export Material Backup (.json)',
+                subtitle: 'Creates a portable JSON snapshot of all Materials, Suppliers, Catalog & Theme Settings.',
+                child: ElevatedButton.icon(
+                  onPressed: _busy ? null : () => _export(state),
+                  icon: const Icon(Icons.download_rounded, size: 18),
+                  label: const Text(AppStrings.btnCreateBackup),
+                  style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
                 ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: _card(
-                  context,
-                  prefs,
-                  title: 'Import / Restore (.json or Old .db)',
-                  subtitle: 'Supports Material Ledger JSON and legacy All Over Task .json / .db SQLite files.',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: _busy ? null : () => _pickFile(state),
-                        icon: const Icon(Icons.upload_file_rounded, size: 18),
-                        label: const Text(AppStrings.btnChooseRestore),
+              );
+              final importCard = _card(
+                context,
+                prefs,
+                title: 'Import / Restore (.json or Old .db)',
+                subtitle: 'Supports Material Ledger JSON and legacy All Over Task .json / .db SQLite files.',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : () => _pickFile(state),
+                      icon: const Icon(Icons.upload_file_rounded, size: 18),
+                      label: const Text(AppStrings.btnChooseRestore),
+                    ),
+                    if (_preview != null) ...[
+                      const SizedBox(height: 10),
+                      Text('File: $_selectedName (${_preview!.version})', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      Text('Items: ${_preview!.materialCount} • Suppliers: ${_preview!.supplierCount} • Products: ${_preview!.productCount}'),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        children: [
+                          ElevatedButton(
+                            onPressed: _busy ? null : () => _restore(state, merge: true),
+                            style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
+                            child: const Text('Smart Merge'),
+                          ),
+                          ElevatedButton(
+                            onPressed: _busy ? null : () => _restore(state, merge: false),
+                            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.dangerRed, foregroundColor: Colors.white),
+                            child: const Text('Full Overwrite'),
+                          ),
+                        ],
                       ),
-                      if (_preview != null) ...[
-                        const SizedBox(height: 10),
-                        Text('File: $_selectedName (${_preview!.version})', style: const TextStyle(fontWeight: FontWeight.bold)),
-                        Text('Items: ${_preview!.materialCount} • Suppliers: ${_preview!.supplierCount} • Products: ${_preview!.productCount}'),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 10,
-                          children: [
-                            ElevatedButton(
-                              onPressed: _busy ? null : () => _restore(state, merge: true),
-                              style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
-                              child: const Text('Smart Merge'),
-                            ),
-                            ElevatedButton(
-                              onPressed: _busy ? null : () => _restore(state, merge: false),
-                              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.dangerRed, foregroundColor: Colors.white),
-                              child: const Text('Full Overwrite'),
-                            ),
-                          ],
-                        ),
-                      ],
                     ],
-                  ),
+                  ],
                 ),
-              ),
-            ],
+              );
+              if (narrow) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [exportCard, const SizedBox(height: 12), importCard],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: exportCard),
+                  const SizedBox(width: 16),
+                  Expanded(child: importCard),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 16),
           // Full-Width Trash Excel Table

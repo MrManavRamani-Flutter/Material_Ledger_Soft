@@ -7,10 +7,12 @@ import 'package:printing/printing.dart';
 
 import '../../models/app_preferences.dart';
 import '../../models/material_entry.dart';
+import '../constants/app_strings.dart';
 import '../theme/app_theme.dart';
 import '../utils/date_parse_utils.dart';
 
-/// ASCII-safe customizable PDF generator and in-app PDF Preview launcher for Material Ledger.
+/// Modern Material Ledger PDF generator with branded header, company details,
+/// KPI summary strip, grouped challan rows, status badges, and page-numbered footer.
 abstract final class MaterialPdfService {
   static String _safe(String text) =>
       text.replaceAll('₹', 'Rs. ').replaceAll(RegExp(r'[^\x20-\x7E]'), ' ').trim();
@@ -24,6 +26,14 @@ abstract final class MaterialPdfService {
         prev.challanNo.trim().toLowerCase() == ch &&
         prev.supplierName.trim().toLowerCase() == curr.supplierName.trim().toLowerCase() &&
         prev.category.trim().toLowerCase() == curr.category.trim().toLowerCase();
+  }
+
+  static PdfColor _tint(PdfColor base, double factor) {
+    return PdfColor(
+      base.red + (1.0 - base.red) * factor,
+      base.green + (1.0 - base.green) * factor,
+      base.blue + (1.0 - base.blue) * factor,
+    );
   }
 
   static Future<Uint8List> buildMaterialReportPdf({
@@ -46,92 +56,257 @@ abstract final class MaterialPdfService {
 
     final accentFlutter = AppTheme.parseColor(prefs.accentColorHex);
     final accentPdf = PdfColor.fromInt(accentFlutter.toARGB32());
+    final accentSoft = _tint(accentPdf, 0.90);
     final headerTextColor = accentFlutter.computeLuminance() > 0.55 ? PdfColors.black : PdfColors.white;
 
     final companyText = (companyNameOverride != null && companyNameOverride.trim().isNotEmpty)
         ? companyNameOverride.trim()
         : prefs.companyName;
-    final footerText = footerOverride ?? prefs.pdfFooterNote;
+    final footerText = (footerOverride != null && footerOverride.trim().isNotEmpty)
+        ? footerOverride.trim()
+        : (prefs.pdfFooterNote.trim().isNotEmpty ? prefs.pdfFooterNote.trim() : 'Material Ledger • System Generated Statement');
 
-    final headers = <String>[
-      '#',
-      'Date',
-      'Challan',
-      'Supplier',
-      'Category',
-      'Product',
-      'Qty',
-      'Rate',
-      'Amount',
-      if (showPaidDue) 'Paid',
-      if (showPaidDue) 'Status',
+    final contactParts = [
+      if (prefs.companyPhone.trim().isNotEmpty) 'Ph: ${_safe(prefs.companyPhone)}',
+      if (prefs.companyGst.trim().isNotEmpty) 'GSTIN: ${_safe(prefs.companyGst)}',
+      if (prefs.companyAddress.trim().isNotEmpty) _safe(prefs.companyAddress),
     ];
+
+    final generatedStr = DateFormat('dd-MM-yyyy hh:mm a').format(DateTime.now());
 
     doc.addPage(
       pw.MultiPage(
         pageFormat: landscape ? PdfPageFormat.a4.landscape : PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(24),
-        build: (_) => [
-          pw.Row(
+        margin: const pw.EdgeInsets.fromLTRB(24, 22, 24, 22),
+        footer: (ctx) => pw.Container(
+          padding: const pw.EdgeInsets.only(top: 8),
+          decoration: const pw.BoxDecoration(
+            border: pw.Border(top: pw.BorderSide(color: PdfColors.grey300, width: 0.7)),
+          ),
+          child: pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Text(_safe(companyText), style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
-                  if (title.trim().isNotEmpty)
-                    pw.Text(_safe(title), style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: accentPdf)),
-                  if (subtitle.trim().isNotEmpty)
-                    pw.Text(_safe(subtitle), style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
-                ],
+              pw.Text(
+                showFooter ? _safe(footerText) : '',
+                style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600),
               ),
-              if (showSummary)
+              pw.Text(
+                'Page ${ctx.pageNumber} of ${ctx.pagesCount}',
+                style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: PdfColors.grey700),
+              ),
+            ],
+          ),
+        ),
+        build: (_) => [
+          // Modern Branded Header Card
+          pw.Container(
+            padding: const pw.EdgeInsets.all(12),
+            decoration: pw.BoxDecoration(
+              color: accentSoft,
+              borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
+              border: pw.Border.all(color: accentPdf, width: 1.0),
+            ),
+            child: pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Expanded(
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text(
+                        _safe(companyText),
+                        style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: PdfColors.grey900),
+                      ),
+                      if (contactParts.isNotEmpty) ...[
+                        pw.SizedBox(height: 2),
+                        pw.Text(
+                          contactParts.join('  |  '),
+                          style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+                        ),
+                      ],
+                      pw.SizedBox(height: 5),
+                      if (title.trim().isNotEmpty)
+                        pw.Text(
+                          _safe(title),
+                          style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: accentPdf),
+                        ),
+                      if (subtitle.trim().isNotEmpty)
+                        pw.Text(
+                          _safe(subtitle),
+                          style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey800),
+                        ),
+                    ],
+                  ),
+                ),
                 pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.end,
                   children: [
-                    pw.Text('Total: ${_amt(total)}', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
-                    if (showPaidDue)
-                      pw.Text('Paid: ${_amt(paid)}  |  Due: ${_amt(due)}', style: const pw.TextStyle(fontSize: 9)),
+                    pw.Container(
+                      padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: pw.BoxDecoration(
+                        color: accentPdf,
+                        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
+                      ),
+                      child: pw.Text(
+                        'MATERIAL LEDGER',
+                        style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: headerTextColor),
+                      ),
+                    ),
+                    pw.SizedBox(height: 5),
+                    pw.Text(
+                      'Generated: $generatedStr',
+                      style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700),
+                    ),
                   ],
                 ),
-            ],
+              ],
+            ),
           ),
-          pw.SizedBox(height: 12),
-          pw.TableHelper.fromTextArray(
-            headerStyle: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: headerTextColor),
-            headerDecoration: pw.BoxDecoration(color: accentPdf),
-            cellStyle: const pw.TextStyle(fontSize: 8),
-            headers: headers,
-            data: [
+          if (showSummary) ...[
+            pw.SizedBox(height: 10),
+            pw.Row(
+              children: [
+                _pdfKpiBox('Total Entries', '${items.length} items', PdfColors.grey800),
+                pw.SizedBox(width: 8),
+                _pdfKpiBox('Total Amount', _amt(total), accentPdf),
+                if (showPaidDue) ...[
+                  pw.SizedBox(width: 8),
+                  _pdfKpiBox('Total Paid', _amt(paid), PdfColors.green800),
+                  pw.SizedBox(width: 8),
+                  _pdfKpiBox('Balance Due', _amt(due), PdfColors.red700),
+                ],
+              ],
+            ),
+          ],
+          pw.SizedBox(height: 10),
+          // Modern Styled Data Table
+          pw.Table(
+            border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.6),
+            columnWidths: {
+              0: const pw.FlexColumnWidth(0.5),
+              1: const pw.FlexColumnWidth(1.2),
+              2: const pw.FlexColumnWidth(0.9),
+              3: const pw.FlexColumnWidth(1.7),
+              4: const pw.FlexColumnWidth(1.0),
+              5: const pw.FlexColumnWidth(2.3),
+              6: const pw.FlexColumnWidth(1.3),
+              7: const pw.FlexColumnWidth(0.7),
+              8: const pw.FlexColumnWidth(1.1),
+              9: const pw.FlexColumnWidth(1.2),
+              if (showPaidDue) 10: const pw.FlexColumnWidth(1.1),
+              if (showPaidDue) 11: const pw.FlexColumnWidth(0.9),
+            },
+            children: [
+              // Header Row
+              pw.TableRow(
+                decoration: pw.BoxDecoration(color: accentPdf),
+                children: [
+                  _hdrCell('#', headerTextColor, pw.TextAlign.center),
+                  _hdrCell('Date', headerTextColor),
+                  _hdrCell('Challan', headerTextColor),
+                  _hdrCell('Supplier', headerTextColor),
+                  _hdrCell('Category', headerTextColor),
+                  _hdrCell('Product', headerTextColor),
+                  _hdrCell('Specs', headerTextColor),
+                  _hdrCell('Qty', headerTextColor, pw.TextAlign.right),
+                  _hdrCell('Rate', headerTextColor, pw.TextAlign.right),
+                  _hdrCell('Amount', headerTextColor, pw.TextAlign.right),
+                  if (showPaidDue) _hdrCell('Paid', headerTextColor, pw.TextAlign.right),
+                  if (showPaidDue) _hdrCell('Status', headerTextColor, pw.TextAlign.center),
+                ],
+              ),
+              // Data Rows
               for (int i = 0; i < items.length; i++)
                 () {
                   final m = items[i];
                   final grouped = groupSameChallan && i > 0 && _isSameChallanGroup(items[i - 1], m);
-                  return [
-                    '${i + 1}',
-                    grouped ? '' : DateParseUtils.formatDmy(m.date),
-                    grouped ? '' : _safe(m.challanNo.isEmpty ? '-' : m.challanNo),
-                    grouped ? '' : _safe(m.supplierName),
-                    grouped ? '' : _safe(m.category),
-                    _safe(m.productName),
-                    m.qty.toStringAsFixed(m.qty == m.qty.roundToDouble() ? 0 : 2),
-                    _amt(m.rate),
-                    _amt(m.amount),
-                    if (showPaidDue) _amt(m.paidAmount),
-                    if (showPaidDue) _safe(m.paymentStatus),
-                  ];
+                  final specs = [
+                    if (m.mm > 0) '${m.mm}mm',
+                    if (m.mtr > 0) '${m.mtr}m',
+                    if (m.itemType.isNotEmpty) _safe(m.itemType),
+                  ].join(' | ');
+                  final statusColor = m.paymentStatus == AppStrings.statusPaid
+                      ? PdfColors.green800
+                      : (m.paymentStatus == AppStrings.statusPartial ? PdfColors.orange800 : PdfColors.red700);
+                  return pw.TableRow(
+                    decoration: pw.BoxDecoration(
+                      color: i.isEven ? PdfColors.white : PdfColors.grey100,
+                    ),
+                    children: [
+                      _cell('${i + 1}', align: pw.TextAlign.center, color: PdfColors.grey700),
+                      _cell(grouped ? '' : DateParseUtils.formatDmy(m.date)),
+                      _cell(grouped ? '->' : _safe(m.challanNo.isEmpty ? '-' : m.challanNo), bold: !grouped, color: grouped ? PdfColors.grey500 : accentPdf),
+                      _cell(grouped ? '' : _safe(m.supplierName), bold: true),
+                      _cell(grouped ? '' : _safe(m.category)),
+                      _cell(_safe(m.productName), bold: true),
+                      _cell(specs.isEmpty ? '-' : specs, color: PdfColors.grey700),
+                      _cell(m.qty.toStringAsFixed(m.qty == m.qty.roundToDouble() ? 0 : 2), align: pw.TextAlign.right),
+                      _cell(_amt(m.rate), align: pw.TextAlign.right),
+                      _cell(_amt(m.amount), align: pw.TextAlign.right, bold: true),
+                      if (showPaidDue) _cell(_amt(m.paidAmount), align: pw.TextAlign.right, color: PdfColors.green800),
+                      if (showPaidDue) _cell(_safe(m.paymentStatus), align: pw.TextAlign.center, bold: true, color: statusColor),
+                    ],
+                  );
                 }(),
             ],
           ),
-          if (showFooter && footerText.trim().isNotEmpty) ...[
-            pw.SizedBox(height: 12),
-            pw.Text(_safe(footerText), style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
-          ],
         ],
       ),
     );
     return doc.save();
+  }
+
+  static pw.Widget _pdfKpiBox(String label, String value, PdfColor color) {
+    return pw.Expanded(
+      child: pw.Container(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: pw.BoxDecoration(
+          color: PdfColors.grey50,
+          borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
+          border: pw.Border.all(color: PdfColors.grey300, width: 0.7),
+        ),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(label, style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600)),
+            pw.SizedBox(height: 2),
+            pw.Text(value, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: color)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static pw.Widget _hdrCell(String text, PdfColor color, [pw.TextAlign align = pw.TextAlign.left]) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 6),
+      child: pw.Text(
+        text,
+        textAlign: align,
+        style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: color),
+      ),
+    );
+  }
+
+  static pw.Widget _cell(
+    String text, {
+    pw.TextAlign align = pw.TextAlign.left,
+    bool bold = false,
+    PdfColor color = PdfColors.grey900,
+  }) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+      child: pw.Text(
+        text,
+        textAlign: align,
+        style: pw.TextStyle(
+          fontSize: 7.8,
+          fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+          color: color,
+        ),
+      ),
+    );
   }
 
   static Future<void> openPreviewDialog(
@@ -146,8 +321,8 @@ abstract final class MaterialPdfService {
       context: context,
       builder: (ctx) => Dialog(
         child: SizedBox(
-          width: 900,
-          height: 660,
+          width: 920,
+          height: 680,
           child: Column(
             children: [
               Padding(

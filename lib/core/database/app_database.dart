@@ -377,7 +377,20 @@ class AppDatabase {
 
   Future<void> deleteSupplier(int id) async {
     final db = await database;
-    await db.delete(DbTables.suppliers, where: '${SupplierCols.id} = ?', whereArgs: [id]);
+    await db.transaction((txn) async {
+      final rows = await txn.query(DbTables.suppliers, where: '${SupplierCols.id} = ?', whereArgs: [id], limit: 1);
+      if (rows.isNotEmpty) {
+        final name = (rows.first[SupplierCols.name] ?? '').toString().trim();
+        if (name.isNotEmpty) {
+          await txn.delete(
+            DbTables.supplierProducts,
+            where: 'LOWER(TRIM(${SupplierProductCols.supplierName})) = LOWER(?)',
+            whereArgs: [name],
+          );
+        }
+      }
+      await txn.delete(DbTables.suppliers, where: '${SupplierCols.id} = ?', whereArgs: [id]);
+    });
   }
 
   // --- Supplier Products ---
@@ -413,12 +426,16 @@ class AppDatabase {
     final db = await database;
     final rows = await db.query(DbTables.trash, where: '${TrashCols.id} = ?', whereArgs: [trashId], limit: 1);
     if (rows.isEmpty) return;
-    final payload = jsonDecode((rows.first[TrashCols.payload] ?? '{}').toString()) as Map<String, dynamic>;
-    final entry = MaterialEntry.fromMap(payload).copyWith(id: null);
-    await db.transaction((txn) async {
-      await txn.insert(DbTables.materialItems, entry.toMap()..remove(MaterialCols.id));
-      await txn.delete(DbTables.trash, where: '${TrashCols.id} = ?', whereArgs: [trashId]);
-    });
+    try {
+      final payload = jsonDecode((rows.first[TrashCols.payload] ?? '{}').toString()) as Map<String, dynamic>;
+      final entry = MaterialEntry.fromMap(payload).copyWith(id: null);
+      await db.transaction((txn) async {
+        await txn.insert(DbTables.materialItems, entry.toMap()..remove(MaterialCols.id));
+        await txn.delete(DbTables.trash, where: '${TrashCols.id} = ?', whereArgs: [trashId]);
+      });
+    } catch (_) {
+      // Skip corrupted trash payload safely
+    }
   }
 
   Future<void> deleteTrashItem(int trashId) async {
