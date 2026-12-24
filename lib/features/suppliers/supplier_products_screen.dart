@@ -120,7 +120,7 @@ class SupplierProductsScreen extends StatelessWidget {
                   prefs: prefs,
                   emptyMessage: 'No products added for ${currentSup.name} yet. Click "Add Products" above.',
                   columns: const [
-                    ExcelColumn(label: AppStrings.colId, flex: 7),
+                    ExcelColumn(label: '#', flex: 5, align: TextAlign.center),
                     ExcelColumn(label: AppStrings.colCategory, flex: 14),
                     ExcelColumn(label: AppStrings.colProduct, flex: 28),
                     ExcelColumn(label: 'Unit', flex: 10),
@@ -129,9 +129,12 @@ class SupplierProductsScreen extends StatelessWidget {
                     ExcelColumn(label: 'Fixed Rate', flex: 13, align: TextAlign.right),
                     ExcelColumn(label: AppStrings.colAction, flex: 8, align: TextAlign.center),
                   ],
-                  rows: products.map((sp) {
-                    return [
-                      Text('#${sp.id ?? "-"}'),
+                  rows: [
+                    for (int idx = 0; idx < products.length; idx++)
+                      () {
+                        final sp = products[idx];
+                        return [
+                          Text('${idx + 1}', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textSecondary(context, prefs))),
                       Text(sp.category, style: TextStyle(color: accent, fontWeight: FontWeight.w600)),
                       Text(sp.productName, style: const TextStyle(fontWeight: FontWeight.bold)),
                       Text(sp.unit),
@@ -177,7 +180,8 @@ class SupplierProductsScreen extends StatelessWidget {
                         ],
                       ),
                     ];
-                  }).toList(),
+                  }(),
+                  ],
                 ),
               ),
             ),

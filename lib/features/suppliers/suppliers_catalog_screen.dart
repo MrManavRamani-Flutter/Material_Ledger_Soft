@@ -118,7 +118,7 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
       prefs: prefs,
       emptyMessage: 'No suppliers added yet.',
       columns: const [
-        ExcelColumn(label: AppStrings.colId, flex: 5),
+        ExcelColumn(label: '#', flex: 4, align: TextAlign.center),
         ExcelColumn(label: AppStrings.colSupplier, flex: 21),
         ExcelColumn(label: 'Products', flex: 9, align: TextAlign.center),
         ExcelColumn(label: 'City', flex: 11),
@@ -128,13 +128,16 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
         ExcelColumn(label: AppStrings.colDue, flex: 10, align: TextAlign.right),
         ExcelColumn(label: AppStrings.colAction, flex: 11, align: TextAlign.center),
       ],
-      rows: list.map((s) {
-        final paid = state.supplierPaid(s.name);
-        final due = state.supplierPending(s.name);
-        final prodCount = state.supplierProducts.where((sp) => sp.supplierName.toLowerCase() == s.name.toLowerCase()).length;
-        final supItems = state.items.where((m) => m.supplierName.toLowerCase() == s.name.toLowerCase()).toList();
-        return [
-          Text('#${s.id ?? "-"}'),
+      rows: [
+        for (int idx = 0; idx < list.length; idx++)
+          () {
+            final s = list[idx];
+            final paid = state.supplierPaid(s.name);
+            final due = state.supplierPending(s.name);
+            final prodCount = state.supplierProducts.where((sp) => sp.supplierName.toLowerCase() == s.name.toLowerCase()).length;
+            final supItems = state.items.where((m) => m.supplierName.toLowerCase() == s.name.toLowerCase()).toList();
+            return [
+              Text('${idx + 1}', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textSecondary(context, prefs))),
           InkWell(
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SupplierProductsScreen(supplier: s))),
             child: Text(s.name, style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
@@ -213,7 +216,8 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
             ],
           ),
         ];
-      }).toList(),
+      }(),
+      ],
     );
   }
 
@@ -230,7 +234,7 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
       prefs: prefs,
       emptyMessage: 'No supplier products added yet. Click a supplier to add their products.',
       columns: const [
-        ExcelColumn(label: AppStrings.colId, flex: 6),
+        ExcelColumn(label: '#', flex: 5, align: TextAlign.center),
         ExcelColumn(label: AppStrings.colSupplier, flex: 18),
         ExcelColumn(label: AppStrings.colCategory, flex: 11),
         ExcelColumn(label: AppStrings.colProduct, flex: 23),
@@ -240,9 +244,12 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
         ExcelColumn(label: 'Fixed Rate', flex: 11, align: TextAlign.right),
         ExcelColumn(label: AppStrings.colAction, flex: 7, align: TextAlign.center),
       ],
-      rows: list.map((sp) {
-        return [
-          Text('#${sp.id ?? "-"}'),
+      rows: [
+        for (int idx = 0; idx < list.length; idx++)
+          () {
+            final sp = list[idx];
+            return [
+              Text('${idx + 1}', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textSecondary(context, prefs))),
           Text(sp.supplierName, style: TextStyle(color: accent, fontWeight: FontWeight.w700)),
           Text(sp.category, style: const TextStyle(fontWeight: FontWeight.w600)),
           Text(sp.productName, style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -289,7 +296,8 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
             ],
           ),
         ];
-      }).toList(),
+      }(),
+      ],
     );
   }
 }

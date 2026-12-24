@@ -163,6 +163,8 @@ class _ChallansScreenState extends State<ChallansScreen> {
         ? allFilteredItems
         : allFilteredItems.skip((safePage - 1) * _rowsPerPage).take(_rowsPerPage).toList();
 
+    final startIdx = _rowsPerPage <= 0 ? 0 : (safePage - 1) * _rowsPerPage;
+
     final sumTotal = list.fold<double>(0.0, (s, c) => s + c.totalAmount);
     final sumPaid = list.fold<double>(0.0, (s, c) => s + c.paidAmount);
     final sumDue = list.fold<double>(0.0, (s, c) => s + c.remainingAmount);
@@ -438,25 +440,30 @@ class _ChallansScreenState extends State<ChallansScreen> {
                 border: Border.all(color: AppTheme.border(context, prefs)),
               ),
               child: _itemView
-                  ? _buildItemWiseTable(context, state, prefs, accent, cur, pagedItems)
+                  ? _buildItemWiseTable(context, state, prefs, accent, cur, pagedItems, startIdx)
                   : ExcelGridTable(
                       prefs: prefs,
                       emptyMessage: 'No challans match the active filters.',
                       columns: const [
+                        ExcelColumn(label: '#', flex: 4, align: TextAlign.center),
                         ExcelColumn(label: AppStrings.colDate, flex: 9),
                         ExcelColumn(label: AppStrings.colChallan, flex: 8),
-                        ExcelColumn(label: AppStrings.colSupplier, flex: 15),
-                        ExcelColumn(label: AppStrings.colCategory, flex: 9),
-                        ExcelColumn(label: 'Items & Products', flex: 19),
+                        ExcelColumn(label: AppStrings.colSupplier, flex: 14),
+                        ExcelColumn(label: AppStrings.colCategory, flex: 8),
+                        ExcelColumn(label: 'Items & Products', flex: 18),
                         ExcelColumn(label: AppStrings.colAmount, flex: 9, align: TextAlign.right),
                         ExcelColumn(label: AppStrings.colPaid, flex: 8, align: TextAlign.right),
                         ExcelColumn(label: AppStrings.colDue, flex: 8, align: TextAlign.right),
-                        ExcelColumn(label: AppStrings.colStatus, flex: 7, align: TextAlign.center),
+                        ExcelColumn(label: AppStrings.colStatus, flex: 6, align: TextAlign.center),
                         ExcelColumn(label: AppStrings.colAction, flex: 8, align: TextAlign.center),
                       ],
-                      rows: paged.map((ch) {
-                        return [
-                          Text(DateParseUtils.formatDmy(ch.date)),
+                      rows: [
+                        for (int idx = 0; idx < paged.length; idx++)
+                          () {
+                            final ch = paged[idx];
+                            return [
+                              Text('${startIdx + idx + 1}', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textSecondary(context, prefs))),
+                              Text(DateParseUtils.formatDmy(ch.date)),
                           InkWell(
                             onTap: () => Navigator.push(
                               context,
@@ -532,7 +539,8 @@ class _ChallansScreenState extends State<ChallansScreen> {
                             ],
                           ),
                         ];
-                      }).toList(),
+                      }(),
+                      ],
                     ),
             ),
           ),
@@ -560,22 +568,24 @@ class _ChallansScreenState extends State<ChallansScreen> {
     Color accent,
     String cur,
     List<dynamic> items,
+    int startIdx,
   ) {
     return ExcelGridTable(
       prefs: prefs,
       emptyMessage: AppStrings.msgNoData,
       columns: const [
+        ExcelColumn(label: '#', flex: 4, align: TextAlign.center),
         ExcelColumn(label: AppStrings.colDate, flex: 9),
         ExcelColumn(label: AppStrings.colChallan, flex: 8),
-        ExcelColumn(label: AppStrings.colSupplier, flex: 14),
+        ExcelColumn(label: AppStrings.colSupplier, flex: 13),
         ExcelColumn(label: AppStrings.colCategory, flex: 8),
-        ExcelColumn(label: AppStrings.colProduct, flex: 18),
+        ExcelColumn(label: AppStrings.colProduct, flex: 17),
         ExcelColumn(label: AppStrings.colQty, flex: 6, align: TextAlign.right),
         ExcelColumn(label: AppStrings.colRate, flex: 7, align: TextAlign.right),
-        ExcelColumn(label: AppStrings.colAmount, flex: 9, align: TextAlign.right),
+        ExcelColumn(label: AppStrings.colAmount, flex: 8, align: TextAlign.right),
         ExcelColumn(label: AppStrings.colPaid, flex: 7, align: TextAlign.right),
         ExcelColumn(label: AppStrings.colDue, flex: 7, align: TextAlign.right),
-        ExcelColumn(label: AppStrings.colStatus, flex: 7, align: TextAlign.center),
+        ExcelColumn(label: AppStrings.colStatus, flex: 6, align: TextAlign.center),
         ExcelColumn(label: AppStrings.colAction, flex: 7, align: TextAlign.center),
       ],
       rows: [
@@ -590,6 +600,7 @@ class _ChallansScreenState extends State<ChallansScreen> {
                 prev.supplierName.trim().toLowerCase() == m.supplierName.trim().toLowerCase() &&
                 prev.category.trim().toLowerCase() == m.category.trim().toLowerCase();
             return [
+              Text('${startIdx + idx + 1}', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textSecondary(context, prefs))),
               Text(grouped ? '' : DateParseUtils.formatDmy(m.date)),
               grouped
                   ? Text('↳', style: TextStyle(color: AppTheme.textSecondary(context, prefs)))
