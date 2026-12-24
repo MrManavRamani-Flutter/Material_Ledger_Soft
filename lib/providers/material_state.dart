@@ -2,30 +2,14 @@ import 'package:flutter/material.dart';
 import '../core/database/app_database.dart';
 import '../core/database/backup_restore_service.dart';
 import '../models/app_preferences.dart';
+import '../models/challan_summary.dart';
 import '../models/material_entry.dart';
 import '../models/material_product.dart';
 import '../models/supplier_model.dart';
 import '../models/supplier_product.dart';
+import '../models/trash_entry.dart';
 
-/// Aggregated Challan summary grouped by (challanNo, supplierName).
-class ChallanSummary {
-  final String challanNo;
-  final String supplierName;
-  final DateTime date;
-  final List<MaterialEntry> items;
-
-  const ChallanSummary({
-    required this.challanNo,
-    required this.supplierName,
-    required this.date,
-    required this.items,
-  });
-
-  double get totalAmount => items.fold(0.0, (s, i) => s + i.amount);
-  double get paidAmount => items.fold(0.0, (s, i) => s + i.paidAmount);
-  double get remainingAmount => (totalAmount - paidAmount).clamp(0.0, double.infinity);
-  String get status => MaterialEntry.deriveStatus(totalAmount, paidAmount);
-}
+export '../models/challan_summary.dart';
 
 class LedgerState extends ChangeNotifier {
   final AppDatabase _db;
@@ -38,7 +22,7 @@ class LedgerState extends ChangeNotifier {
   List<MaterialProduct> _products = [];
   List<SupplierModel> _suppliers = [];
   List<SupplierProductModel> _supplierProducts = [];
-  List<Map<String, dynamic>> _trash = [];
+  List<TrashEntry> _trash = [];
   AppPreferences _prefs = const AppPreferences();
 
   bool get isReady => _isReady;
@@ -47,7 +31,7 @@ class LedgerState extends ChangeNotifier {
   List<SupplierModel> get suppliers => _suppliers;
   List<SupplierModel> get activeSuppliers => _suppliers.where((s) => s.isActive).toList();
   List<SupplierProductModel> get supplierProducts => _supplierProducts;
-  List<Map<String, dynamic>> get trash => _trash;
+  List<TrashEntry> get trash => _trash;
   AppPreferences get prefs => _prefs;
   BackupRestoreService get backupService => _backup;
 

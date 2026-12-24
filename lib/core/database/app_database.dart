@@ -10,6 +10,7 @@ import '../../models/material_entry.dart';
 import '../../models/material_product.dart';
 import '../../models/supplier_model.dart';
 import '../../models/supplier_product.dart';
+import '../../models/trash_entry.dart';
 import '../constants/app_strings.dart';
 import '../utils/date_parse_utils.dart';
 import 'schema/db_schema.dart';
@@ -402,9 +403,10 @@ class AppDatabase {
   }
 
   // --- Trash ---
-  Future<List<Map<String, dynamic>>> getTrashItems() async {
+  Future<List<TrashEntry>> getTrashItems() async {
     final db = await database;
-    return db.query(DbTables.trash, orderBy: '${TrashCols.id} DESC');
+    final rows = await db.query(DbTables.trash, orderBy: '${TrashCols.id} DESC');
+    return rows.map(TrashEntry.fromMap).toList();
   }
 
   Future<void> restoreTrashItem(int trashId) async {

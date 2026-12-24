@@ -236,13 +236,12 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                       ],
                       rows: state.trash.map((t) {
                         return [
-                          Text('#${t['id'] ?? "-"}'),
-                          Text((t['title'] ?? '').toString(), overflow: TextOverflow.ellipsis),
-                          Text((t['deleted_at'] ?? '').toString(), overflow: TextOverflow.ellipsis),
+                          Text('#${t.id ?? "-"}'),
+                          Text(t.title, overflow: TextOverflow.ellipsis),
+                          Text(DateFormat('dd-MM-yyyy HH:mm').format(t.deletedAt), overflow: TextOverflow.ellipsis),
                           TextButton(
                             onPressed: () async {
-                              final id = (t['id'] as num?)?.toInt();
-                              if (id != null) await state.restoreFromTrash(id);
+                              if (t.id != null) await state.restoreFromTrash(t.id!);
                             },
                             child: const Text('Restore'),
                           ),
