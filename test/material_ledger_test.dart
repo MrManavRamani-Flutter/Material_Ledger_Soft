@@ -22,9 +22,11 @@ void main() {
     if (await tmpDir.exists()) await tmpDir.delete(recursive: true);
   });
 
-  test('LedgerState seeds real All Over Task material, supplier, and product data', () async {
+  test('LedgerState seeds real Material Ledger material, supplier, and product data', () async {
     final state = LedgerState();
     await state.initialize();
+
+    expect(state.prefs.companyName, 'Material Ledger');
 
     expect(state.items.length, 8);
     expect(state.suppliers.length, 4);

@@ -16,7 +16,9 @@
 - **Suppliers & Product Catalog (`SuppliersCatalogScreen`)**
   - Manage supplier profiles (city, phone, GSTIN, paid/due balances) and global/supplier-specific product catalogs with fixed 1-meter/catalog rate locking.
 - **PDF Reports & Preview (`PdfReportsScreen`, `MaterialPdfService`)**
-  - Live A4 landscape PDF report builder with category, supplier, status, and date filters, matching the user's selected accent color and company branding.
+  - Dedicated **Material Ledger** A4 PDF format with branded header card (company name, address, phone, GSTIN), 4-box KPI summary strip (`Total Entries`, `Total Amount`, `Total Paid`, `Balance Due`), styled table with `Specs` and status colors, same-challan grouping, editable header/footer, party-wise challan filter, and `Page X of Y` footer.
+- **Sequential Default Index (`#`) & Multi-Line Wrapping**
+  - Every data table (`Challans`, `Item-wise View`, `Challan Details`, `Suppliers`, `Supplier Products`) displays a sequential `#` index (`1, 2, 3...`) and wraps multi-line text cleanly without ellipsis.
 - **Database, Backup & Restore (`BackupRestoreScreen`, `BackupRestoreService`)**
   - Export full `.json` snapshots, import `.json` or legacy `.db` SQLite files with integrity preview, choose **Smart Merge** or **Full Overwrite**, and recover items from **Soft-Deleted Trash**.
 - **Theme Studio & Settings (`SettingsScreen`, `AppTheme`)**

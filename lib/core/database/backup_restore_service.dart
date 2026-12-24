@@ -231,9 +231,12 @@ class BackupRestoreService {
         final sMap = Map<String, dynamic>.from(rawSettings);
         final rawMode = (sMap[SettingsCols.themeMode] ?? '').toString();
         final isFromLedger = AppPreferences.validThemes.contains(rawMode) && rawMode != 'teal_dark';
+        final rawCompany = (sMap[SettingsCols.companyName] ?? '').toString().trim();
         final prefs = AppPreferences.fromMap({
           ...sMap,
-          SettingsCols.companyName: sMap[SettingsCols.companyName] ?? 'Material Ledger',
+          SettingsCols.companyName: (rawCompany.isEmpty || rawCompany.toLowerCase() == 'all over task')
+              ? 'Material Ledger'
+              : rawCompany,
           if (!isFromLedger) SettingsCols.themeMode: 'slate_dark',
           if (!isFromLedger) SettingsCols.accentColorHex: '#6366F1',
         });

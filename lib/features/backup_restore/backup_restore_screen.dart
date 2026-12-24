@@ -168,7 +168,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                 context,
                 prefs,
                 title: 'Import / Restore (.json or Old .db)',
-                subtitle: 'Supports Material Ledger JSON and legacy All Over Task .json / .db SQLite files.',
+                subtitle: 'Supports Material Ledger JSON and legacy .json / .db SQLite backup files.',
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

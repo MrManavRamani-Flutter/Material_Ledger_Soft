@@ -98,8 +98,13 @@ class AppPreferences {
     final rawDensity = (map[SettingsCols.uiDensity] ?? def.uiDensity).toString();
     final safeDensity = ['compact', 'standard', 'comfortable'].contains(rawDensity) ? rawDensity : def.uiDensity;
 
+    final rawCompany = (map[SettingsCols.companyName] ?? def.companyName).toString().trim();
+    final safeCompany = (rawCompany.isEmpty || rawCompany.toLowerCase() == 'all over task')
+        ? def.companyName
+        : rawCompany;
+
     return AppPreferences(
-      companyName: (map[SettingsCols.companyName] ?? def.companyName).toString(),
+      companyName: safeCompany,
       companyAddress: (map[SettingsCols.companyAddress] ?? def.companyAddress).toString(),
       companyPhone: (map[SettingsCols.companyPhone] ?? def.companyPhone).toString(),
       companyGst: (map[SettingsCols.companyGst] ?? def.companyGst).toString(),
