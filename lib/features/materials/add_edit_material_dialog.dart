@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_parse_utils.dart';
+import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_dropdown.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/app_text_field.dart';
@@ -104,6 +105,18 @@ class _AddEditMaterialDialogState extends State<AddEditMaterialDialog> {
       paymentDate: paid > 0 ? (widget.existing?.paymentDate ?? DateTime.now()) : null,
       notes: _notesCtrl.text.trim(),
     );
+
+    if (widget.existing != null) {
+      final ok = await AppConfirmDialog.show(
+        context,
+        title: 'Confirm Update?',
+        message: 'Update "${_productCtrl.text.trim()}" (Qty: $qty, Amount: ₹${amt.toStringAsFixed(2)})?',
+        confirmLabel: AppStrings.btnUpdate,
+        icon: Icons.edit_rounded,
+        prefs: state.prefs,
+      );
+      if (!ok || !mounted) return;
+    }
 
     await state.saveMaterial(next);
     if (!mounted) return;

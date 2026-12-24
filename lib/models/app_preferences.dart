@@ -1,13 +1,23 @@
 import '../core/database/schema/db_schema.dart';
 
-/// Immutable OOP preferences for Material Ledger with a distinct Teal & Amber theme palette.
+/// Immutable preferences for Material Ledger with multi-theme & live scaling support.
 class AppPreferences {
+  static const List<String> validThemes = [
+    'slate_dark',
+    'obsidian_gold',
+    'nordic_blue',
+    'espresso_dark',
+    'warm_light',
+    'soft_light',
+    'teal_dark',
+  ];
+
   final String companyName;
   final String companyAddress;
   final String companyPhone;
   final String companyGst;
   final String currencySymbol;
-  final String themeMode; // 'teal_dark', 'warm_light', 'obsidian_gold'
+  final String themeMode;
   final String accentColorHex;
   final double fontScale;
   final String uiDensity; // 'compact', 'standard', 'comfortable'
@@ -20,15 +30,15 @@ class AppPreferences {
     this.companyPhone = '',
     this.companyGst = '',
     this.currencySymbol = '₹',
-    this.themeMode = 'teal_dark',
-    this.accentColorHex = '#0D9488',
-    this.fontScale = 1.0,
+    this.themeMode = 'slate_dark',
+    this.accentColorHex = '#6366F1',
+    this.fontScale = 0.95,
     this.uiDensity = 'standard',
-    this.borderRadius = 10.0,
+    this.borderRadius = 8.0,
     this.pdfFooterNote = 'System Generated Material & Challan Statement',
   });
 
-  bool get isDark => themeMode != 'warm_light';
+  bool get isDark => themeMode != 'warm_light' && themeMode != 'soft_light';
 
   AppPreferences copyWith({
     String? companyName,
@@ -77,19 +87,23 @@ class AppPreferences {
 
   factory AppPreferences.fromMap(Map<String, dynamic> map) {
     const def = AppPreferences();
+    final rawTheme = (map[SettingsCols.themeMode] ?? def.themeMode).toString();
+    final safeTheme = validThemes.contains(rawTheme) ? rawTheme : def.themeMode;
+    final rawDensity = (map[SettingsCols.uiDensity] ?? def.uiDensity).toString();
+    final safeDensity = ['compact', 'standard', 'comfortable'].contains(rawDensity) ? rawDensity : def.uiDensity;
+
     return AppPreferences(
       companyName: (map[SettingsCols.companyName] ?? def.companyName).toString(),
       companyAddress: (map[SettingsCols.companyAddress] ?? def.companyAddress).toString(),
       companyPhone: (map[SettingsCols.companyPhone] ?? def.companyPhone).toString(),
       companyGst: (map[SettingsCols.companyGst] ?? def.companyGst).toString(),
       currencySymbol: (map[SettingsCols.currencySymbol] ?? def.currencySymbol).toString(),
-      themeMode: (map[SettingsCols.themeMode] ?? def.themeMode).toString(),
+      themeMode: safeTheme,
       accentColorHex: (map[SettingsCols.accentColorHex] ?? def.accentColorHex).toString(),
-      fontScale: ((map[SettingsCols.fontScale] as num?)?.toDouble() ?? 1.0).clamp(0.85, 1.35),
-      uiDensity: (map[SettingsCols.uiDensity] ?? def.uiDensity).toString(),
-      borderRadius: ((map[SettingsCols.borderRadius] as num?)?.toDouble() ?? 10.0).clamp(4.0, 18.0),
+      fontScale: ((map[SettingsCols.fontScale] as num?)?.toDouble() ?? def.fontScale).clamp(0.80, 1.30),
+      uiDensity: safeDensity,
+      borderRadius: ((map[SettingsCols.borderRadius] as num?)?.toDouble() ?? def.borderRadius).clamp(4.0, 18.0),
       pdfFooterNote: (map[SettingsCols.pdfFooterNote] ?? def.pdfFooterNote).toString(),
     );
   }
 }
-

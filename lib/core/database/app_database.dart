@@ -130,11 +130,11 @@ class AppDatabase {
         ${SettingsCols.companyPhone} TEXT DEFAULT '',
         ${SettingsCols.companyGst} TEXT DEFAULT '',
         ${SettingsCols.currencySymbol} TEXT NOT NULL DEFAULT '₹',
-        ${SettingsCols.themeMode} TEXT NOT NULL DEFAULT 'teal_dark',
-        ${SettingsCols.accentColorHex} TEXT NOT NULL DEFAULT '#0D9488',
-        ${SettingsCols.fontScale} REAL NOT NULL DEFAULT 1.0,
+        ${SettingsCols.themeMode} TEXT NOT NULL DEFAULT 'slate_dark',
+        ${SettingsCols.accentColorHex} TEXT NOT NULL DEFAULT '#6366F1',
+        ${SettingsCols.fontScale} REAL NOT NULL DEFAULT 0.95,
         ${SettingsCols.uiDensity} TEXT NOT NULL DEFAULT 'standard',
-        ${SettingsCols.borderRadius} REAL NOT NULL DEFAULT 10.0,
+        ${SettingsCols.borderRadius} REAL NOT NULL DEFAULT 8.0,
         ${SettingsCols.pdfFooterNote} TEXT DEFAULT ''
       )
     ''');
@@ -258,6 +258,57 @@ class AppDatabase {
           whereArgs: [item.id],
         );
       }
+    });
+  }
+
+  /// Replaces all items of an existing challan (or inserts a new challan batch) atomically.
+  Future<void> replaceChallanItems({
+    String? oldChallanNo,
+    String? oldSupplierName,
+    required List<MaterialEntry> nextItems,
+  }) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      if (oldChallanNo != null && oldSupplierName != null) {
+        await txn.delete(
+          DbTables.materialItems,
+          where: 'LOWER(TRIM(${MaterialCols.challanNo})) = LOWER(?) AND LOWER(TRIM(${MaterialCols.supplierName})) = LOWER(?)',
+          whereArgs: [oldChallanNo.trim(), oldSupplierName.trim()],
+        );
+      }
+      for (final item in nextItems) {
+        final map = item.toMap()..remove(MaterialCols.id);
+        await txn.insert(DbTables.materialItems, map);
+      }
+    });
+  }
+
+  /// Soft-deletes all items of a challan into Trash in a single transaction.
+  Future<void> deleteChallan({
+    required String challanNo,
+    required String supplierName,
+  }) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        DbTables.materialItems,
+        where: 'LOWER(TRIM(${MaterialCols.challanNo})) = LOWER(?) AND LOWER(TRIM(${MaterialCols.supplierName})) = LOWER(?)',
+        whereArgs: [challanNo.trim(), supplierName.trim()],
+      );
+      for (final r in rows) {
+        final item = MaterialEntry.fromMap(r);
+        await txn.insert(DbTables.trash, {
+          TrashCols.entryType: DbTables.materialItems,
+          TrashCols.title: '${item.productName} • ${item.supplierName} (Ch: ${item.challanNo})',
+          TrashCols.payload: jsonEncode(item.toMap()),
+          TrashCols.deletedAt: DateTime.now().toIso8601String(),
+        });
+      }
+      await txn.delete(
+        DbTables.materialItems,
+        where: 'LOWER(TRIM(${MaterialCols.challanNo})) = LOWER(?) AND LOWER(TRIM(${MaterialCols.supplierName})) = LOWER(?)',
+        whereArgs: [challanNo.trim(), supplierName.trim()],
+      );
     });
   }
 

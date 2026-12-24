@@ -4,6 +4,7 @@ import 'package:material_ledger/core/database/app_database.dart';
 import 'package:material_ledger/core/database/backup_restore_service.dart';
 import 'package:material_ledger/core/export/material_pdf_service.dart';
 import 'package:material_ledger/models/app_preferences.dart';
+import 'package:material_ledger/models/material_entry.dart';
 import 'package:material_ledger/providers/material_state.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -91,5 +92,77 @@ void main() {
     final preview = svc.verifyIntegrity(converted);
     expect(preview.isValid, isTrue);
     expect(preview.materialCount, 1);
+  });
+
+  test('LedgerState supports Add, Update, and Delete Challan workflows and AppPreferences defaults', () async {
+    const defPrefs = AppPreferences();
+    expect(defPrefs.themeMode, 'slate_dark');
+    expect(defPrefs.accentColorHex, '#6366F1');
+    expect(defPrefs.fontScale, 0.95);
+
+    final state = LedgerState();
+    await state.initialize();
+
+    final date = DateTime(2026, 12, 24);
+    await state.saveChallan(
+      items: [
+        MaterialEntry(
+          challanNo: 'CH-999',
+          supplierName: 'Khushi Fashion',
+          date: date,
+          category: 'Sequence',
+          productName: '3mm Silver',
+          qty: 10,
+          rate: 50,
+          amount: 500,
+          paidAmount: 200,
+          paymentStatus: 'Partial',
+        ),
+        MaterialEntry(
+          challanNo: 'CH-999',
+          supplierName: 'Khushi Fashion',
+          date: date,
+          category: 'Sequence',
+          productName: '5mm Gold',
+          qty: 5,
+          rate: 100,
+          amount: 500,
+          paidAmount: 0,
+          paymentStatus: 'Unpaid',
+        ),
+      ],
+    );
+
+    final added = state.challans.firstWhere((c) => c.challanNo == 'CH-999');
+    expect(added.items.length, 2);
+    expect(added.totalAmount, closeTo(1000.0, 0.01));
+
+    await state.saveChallan(
+      oldChallanNo: 'CH-999',
+      oldSupplierName: 'Khushi Fashion',
+      items: [
+        MaterialEntry(
+          challanNo: 'CH-999',
+          supplierName: 'Khushi Fashion',
+          date: date,
+          category: 'Sequence',
+          productName: '3mm Silver',
+          qty: 12,
+          rate: 50,
+          amount: 600,
+          paidAmount: 600,
+          paymentStatus: 'Paid',
+        ),
+      ],
+    );
+
+    final updated = state.challans.firstWhere((c) => c.challanNo == 'CH-999');
+    expect(updated.items.length, 1);
+    expect(updated.totalAmount, closeTo(600.0, 0.01));
+    expect(updated.status, 'Paid');
+
+    await state.deleteChallan(challanNo: 'CH-999', supplierName: 'Khushi Fashion');
+    expect(state.challans.any((c) => c.challanNo == 'CH-999'), isFalse);
+    expect(state.trash.isNotEmpty, isTrue);
   });
 }

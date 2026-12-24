@@ -229,15 +229,13 @@ class BackupRestoreService {
       final rawSettings = data[BackupKeys.settings] ?? data[BackupKeys.legacySettings];
       if (rawSettings is Map && !effectiveMerge) {
         final sMap = Map<String, dynamic>.from(rawSettings);
-        // Preserve Material Ledger's distinct default Teal/Amber theme when importing from emb_cal
-        final isFromLedger = sMap[SettingsCols.themeMode] == 'teal_dark' ||
-            sMap[SettingsCols.themeMode] == 'warm_light' ||
-            sMap[SettingsCols.themeMode] == 'obsidian_gold';
+        final rawMode = (sMap[SettingsCols.themeMode] ?? '').toString();
+        final isFromLedger = AppPreferences.validThemes.contains(rawMode) && rawMode != 'teal_dark';
         final prefs = AppPreferences.fromMap({
           ...sMap,
           SettingsCols.companyName: sMap[SettingsCols.companyName] ?? 'Material Ledger',
-          if (!isFromLedger) SettingsCols.themeMode: 'teal_dark',
-          if (!isFromLedger) SettingsCols.accentColorHex: '#0D9488',
+          if (!isFromLedger) SettingsCols.themeMode: 'slate_dark',
+          if (!isFromLedger) SettingsCols.accentColorHex: '#6366F1',
         });
         await txn.insert(DbTables.settings, prefs.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
       }

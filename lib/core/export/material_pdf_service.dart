@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 
 import '../../models/app_preferences.dart';
 import '../../models/material_entry.dart';
+import '../theme/app_theme.dart';
 import '../utils/date_parse_utils.dart';
 
 /// ASCII-safe PDF generator and in-app PDF Preview launcher for Material Ledger.
@@ -15,6 +16,15 @@ abstract final class MaterialPdfService {
       text.replaceAll('₹', 'Rs. ').replaceAll(RegExp(r'[^\x20-\x7E]'), ' ').trim();
 
   static String _amt(double v) => 'Rs. ${NumberFormat('#,##,##0.00').format(v)}';
+
+  static bool _isSameChallanGroup(MaterialEntry prev, MaterialEntry curr) {
+    final ch = curr.challanNo.trim().toLowerCase();
+    if (ch.isEmpty) return false;
+    return DateParseUtils.dateOnly(prev.date) == DateParseUtils.dateOnly(curr.date) &&
+        prev.challanNo.trim().toLowerCase() == ch &&
+        prev.supplierName.trim().toLowerCase() == curr.supplierName.trim().toLowerCase() &&
+        prev.category.trim().toLowerCase() == curr.category.trim().toLowerCase();
+  }
 
   static Future<Uint8List> buildMaterialReportPdf({
     required String title,
@@ -26,6 +36,10 @@ abstract final class MaterialPdfService {
     final total = items.fold<double>(0.0, (s, i) => s + i.amount);
     final paid = items.fold<double>(0.0, (s, i) => s + i.paidAmount);
     final due = (total - paid).clamp(0.0, double.infinity);
+
+    final accentFlutter = AppTheme.parseColor(prefs.accentColorHex);
+    final accentPdf = PdfColor.fromInt(accentFlutter.toARGB32());
+    final headerTextColor = accentFlutter.computeLuminance() > 0.55 ? PdfColors.black : PdfColors.white;
 
     doc.addPage(
       pw.MultiPage(
@@ -39,7 +53,7 @@ abstract final class MaterialPdfService {
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
                   pw.Text(_safe(prefs.companyName), style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
-                  pw.Text(_safe(title), style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: PdfColors.teal800)),
+                  pw.Text(_safe(title), style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: accentPdf)),
                   pw.Text(_safe(subtitle), style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
                 ],
               ),
@@ -54,25 +68,29 @@ abstract final class MaterialPdfService {
           ),
           pw.SizedBox(height: 12),
           pw.TableHelper.fromTextArray(
-            headerStyle: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
-            headerDecoration: const pw.BoxDecoration(color: PdfColors.teal800),
+            headerStyle: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: headerTextColor),
+            headerDecoration: pw.BoxDecoration(color: accentPdf),
             cellStyle: const pw.TextStyle(fontSize: 8),
             headers: const ['#', 'Date', 'Challan', 'Supplier', 'Category', 'Product', 'Qty', 'Rate', 'Amount', 'Paid', 'Status'],
             data: [
               for (int i = 0; i < items.length; i++)
-                [
-                  '${i + 1}',
-                  DateParseUtils.formatDmy(items[i].date),
-                  _safe(items[i].challanNo.isEmpty ? '-' : items[i].challanNo),
-                  _safe(items[i].supplierName),
-                  _safe(items[i].category),
-                  _safe(items[i].productName),
-                  items[i].qty.toStringAsFixed(items[i].qty == items[i].qty.roundToDouble() ? 0 : 2),
-                  _amt(items[i].rate),
-                  _amt(items[i].amount),
-                  _amt(items[i].paidAmount),
-                  _safe(items[i].paymentStatus),
-                ],
+                () {
+                  final m = items[i];
+                  final grouped = i > 0 && _isSameChallanGroup(items[i - 1], m);
+                  return [
+                    '${i + 1}',
+                    grouped ? '' : DateParseUtils.formatDmy(m.date),
+                    grouped ? '' : _safe(m.challanNo.isEmpty ? '-' : m.challanNo),
+                    grouped ? '' : _safe(m.supplierName),
+                    grouped ? '' : _safe(m.category),
+                    _safe(m.productName),
+                    m.qty.toStringAsFixed(m.qty == m.qty.roundToDouble() ? 0 : 2),
+                    _amt(m.rate),
+                    _amt(m.amount),
+                    _amt(m.paidAmount),
+                    _safe(m.paymentStatus),
+                  ];
+                }(),
             ],
           ),
           if (prefs.pdfFooterNote.isNotEmpty) ...[
@@ -92,6 +110,7 @@ abstract final class MaterialPdfService {
     required List<MaterialEntry> items,
     required AppPreferences prefs,
   }) async {
+    final accent = AppTheme.parseColor(prefs.accentColorHex);
     await showDialog<void>(
       context: context,
       builder: (ctx) => Dialog(
@@ -104,9 +123,9 @@ abstract final class MaterialPdfService {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 child: Row(
                   children: [
-                    const Icon(Icons.picture_as_pdf_rounded, color: Colors.teal),
+                    Icon(Icons.picture_as_pdf_rounded, color: accent),
                     const SizedBox(width: 8),
-                    Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+                    Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15))),
                     IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(ctx)),
                   ],
                 ),
@@ -131,4 +150,3 @@ abstract final class MaterialPdfService {
     );
   }
 }
-

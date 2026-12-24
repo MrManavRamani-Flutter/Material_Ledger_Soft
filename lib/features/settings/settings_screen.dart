@@ -3,13 +3,17 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_dropdown.dart';
+import '../../core/widgets/app_page_header.dart';
 import '../../core/widgets/app_snack_bar.dart';
+import '../../core/widgets/app_stat_chip.dart';
+import '../../core/widgets/app_status_badge.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../models/app_preferences.dart';
 import '../../providers/material_state.dart';
 
-/// Full-width responsive Theme, Font Size, UI Density & PDF Header Settings screen.
+/// Full-width responsive Theme Studio, Font Size, UI Density & Business/PDF Settings screen.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -19,29 +23,49 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late TextEditingController _companyCtrl;
+  late TextEditingController _addressCtrl;
+  late TextEditingController _phoneCtrl;
+  late TextEditingController _gstCtrl;
+  late TextEditingController _currencyCtrl;
   late TextEditingController _hexCtrl;
   late TextEditingController _footerCtrl;
-
-  static const _palette = [
-    '#0D9488', '#D97706', '#059669', '#0284C7',
-    '#7C3AED', '#E11D48', '#4338CA', '#334155',
-  ];
+  String _syncedHex = '';
 
   @override
   void initState() {
     super.initState();
     final p = context.read<LedgerState>().prefs;
     _companyCtrl = TextEditingController(text: p.companyName);
+    _addressCtrl = TextEditingController(text: p.companyAddress);
+    _phoneCtrl = TextEditingController(text: p.companyPhone);
+    _gstCtrl = TextEditingController(text: p.companyGst);
+    _currencyCtrl = TextEditingController(text: p.currencySymbol);
     _hexCtrl = TextEditingController(text: p.accentColorHex);
     _footerCtrl = TextEditingController(text: p.pdfFooterNote);
+    _syncedHex = p.accentColorHex;
   }
 
   @override
   void dispose() {
     _companyCtrl.dispose();
+    _addressCtrl.dispose();
+    _phoneCtrl.dispose();
+    _gstCtrl.dispose();
+    _currencyCtrl.dispose();
     _hexCtrl.dispose();
     _footerCtrl.dispose();
     super.dispose();
+  }
+
+  void _syncControllersFrom(AppPreferences p) {
+    _companyCtrl.text = p.companyName;
+    _addressCtrl.text = p.companyAddress;
+    _phoneCtrl.text = p.companyPhone;
+    _gstCtrl.text = p.companyGst;
+    _currencyCtrl.text = p.currencySymbol;
+    _hexCtrl.text = p.accentColorHex;
+    _footerCtrl.text = p.pdfFooterNote;
+    _syncedHex = p.accentColorHex;
   }
 
   @override
@@ -49,163 +73,284 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final state = context.watch<LedgerState>();
     final prefs = state.prefs;
     final accent = AppTheme.parseColor(prefs.accentColorHex);
+    if (_syncedHex != prefs.accentColorHex) {
+      _hexCtrl.text = prefs.accentColorHex;
+      _syncedHex = prefs.accentColorHex;
+    }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _panel(
+    return Column(
+      children: [
+        AppPageHeader(
+          title: 'Theme Studio & Settings',
+          subtitle: 'Customize appearance, typography scale, density, and PDF/company branding',
+          icon: Icons.palette_rounded,
+          prefs: prefs,
+          actions: [
+            OutlinedButton.icon(
+              onPressed: () async {
+                final ok = await AppConfirmDialog.show(
                   context,
-                  prefs,
-                  title: 'Theme Mode, Density & Live Resizing',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AppDropdown<String>(
-                        label: 'Theme Mode',
-                        value: prefs.themeMode,
-                        prefs: prefs,
-                        items: const [
-                          DropdownMenuItem(value: 'teal_dark', child: Text('Emerald Teal Dark')),
-                          DropdownMenuItem(value: 'obsidian_gold', child: Text('Obsidian & Gold')),
-                          DropdownMenuItem(value: 'warm_light', child: Text('Warm Cream Light')),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) state.updatePreferences(prefs.copyWith(themeMode: v));
-                        },
-                      ),
-                      const SizedBox(height: 14),
-                      AppDropdown<String>(
-                        label: 'UI Density (Table Row & Input Size)',
-                        value: prefs.uiDensity,
-                        prefs: prefs,
-                        items: const [
-                          DropdownMenuItem(value: 'compact', child: Text('Compact')),
-                          DropdownMenuItem(value: 'standard', child: Text('Standard')),
-                          DropdownMenuItem(value: 'comfortable', child: Text('Comfortable')),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) state.updatePreferences(prefs.copyWith(uiDensity: v));
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      Text('Font Scale: ${(prefs.fontScale * 100).round()}%'),
-                      Slider(
-                        value: prefs.fontScale,
-                        min: 0.85,
-                        max: 1.35,
-                        divisions: 10,
-                        onChanged: (v) => state.updatePreferences(prefs.copyWith(fontScale: v)),
-                      ),
-                      Text('Corner Radius: ${prefs.borderRadius.round()} px'),
-                      Slider(
-                        value: prefs.borderRadius,
-                        min: 4,
-                        max: 18,
-                        divisions: 14,
-                        onChanged: (v) => state.updatePreferences(prefs.copyWith(borderRadius: v)),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: _panel(
+                  title: 'Reset to Defaults?',
+                  message: 'This will restore the default Midnight Slate theme, Indigo accent, 95% font scale, and default branding.',
+                  confirmLabel: AppStrings.btnResetDefaults,
+                  confirmColor: AppTheme.amberGold,
+                  icon: Icons.restart_alt_rounded,
+                  prefs: prefs,
+                );
+                if (!ok) return;
+                const def = AppPreferences();
+                _syncControllersFrom(def);
+                await state.updatePreferences(def);
+                if (context.mounted) AppSnackBar.showSuccess(context, message: AppStrings.msgSettingsSaved);
+              },
+              icon: const Icon(Icons.restart_alt_rounded, size: 16),
+              label: const Text(AppStrings.btnResetDefaults),
+            ),
+            const SizedBox(width: 10),
+            ElevatedButton.icon(
+              onPressed: () async {
+                final confirmed = await AppConfirmDialog.show(
                   context,
-                  prefs,
-                  title: 'Accent Color & PDF Branding',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          for (final hex in _palette)
-                            InkWell(
-                              onTap: () {
-                                _hexCtrl.text = hex;
-                                state.updatePreferences(prefs.copyWith(accentColorHex: hex));
+                  title: 'Save Settings?',
+                  message: 'Apply and save your company branding, PDF footer, and theme preferences.',
+                  confirmLabel: AppStrings.btnSave,
+                  icon: Icons.save_rounded,
+                  prefs: prefs,
+                );
+                if (!confirmed) return;
+                await state.updatePreferences(prefs.copyWith(
+                  companyName: _companyCtrl.text.trim().isEmpty ? AppStrings.appTitle : _companyCtrl.text.trim(),
+                  companyAddress: _addressCtrl.text.trim(),
+                  companyPhone: _phoneCtrl.text.trim(),
+                  companyGst: _gstCtrl.text.trim(),
+                  currencySymbol: _currencyCtrl.text.trim().isEmpty ? '₹' : _currencyCtrl.text.trim(),
+                  pdfFooterNote: _footerCtrl.text.trim(),
+                ));
+                if (context.mounted) AppSnackBar.showSuccess(context, message: AppStrings.msgSettingsSaved);
+              },
+              icon: const Icon(Icons.save_rounded, size: 16),
+              label: const Text(AppStrings.btnSave),
+              style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
+            ),
+          ],
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Left Column: Theme, Density & Typography
+                    Expanded(
+                      child: _panel(
+                        context,
+                        prefs,
+                        title: 'Appearance, Density & Live Scaling',
+                        icon: Icons.tune_rounded,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AppDropdown<String>(
+                              label: 'Theme Palette',
+                              value: AppTheme.themeLabels.containsKey(prefs.themeMode) ? prefs.themeMode : 'slate_dark',
+                              prefs: prefs,
+                              items: AppTheme.themeLabels.entries
+                                  .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) state.updatePreferences(prefs.copyWith(themeMode: v));
                               },
-                              child: Container(
-                                width: 34,
-                                height: 34,
-                                decoration: BoxDecoration(
-                                  color: AppTheme.parseColor(hex),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: prefs.accentColorHex.toUpperCase() == hex ? Colors.white : Colors.transparent, width: 2.5),
-                                ),
+                            ),
+                            const SizedBox(height: 14),
+                            AppDropdown<String>(
+                              label: 'UI Density (Table Rows & Inputs)',
+                              value: prefs.uiDensity,
+                              prefs: prefs,
+                              items: const [
+                                DropdownMenuItem(value: 'compact', child: Text('Compact (Dense Excel View)')),
+                                DropdownMenuItem(value: 'standard', child: Text('Standard (Balanced)')),
+                                DropdownMenuItem(value: 'comfortable', child: Text('Comfortable (Spacious)')),
+                              ],
+                              onChanged: (v) {
+                                if (v != null) state.updatePreferences(prefs.copyWith(uiDensity: v));
+                              },
+                            ),
+                            const SizedBox(height: 16),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text('Font Scale', style: TextStyle(fontWeight: FontWeight.w600, fontSize: AppTheme.scaled(12, prefs))),
+                                Text('${(prefs.fontScale * 100).round()}%', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
+                              ],
+                            ),
+                            Slider(
+                              value: prefs.fontScale.clamp(0.80, 1.30),
+                              min: 0.80,
+                              max: 1.30,
+                              divisions: 10,
+                              onChanged: (v) => state.updatePreferences(prefs.copyWith(fontScale: double.parse(v.toStringAsFixed(2)))),
+                            ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text('Corner Radius', style: TextStyle(fontWeight: FontWeight.w600, fontSize: AppTheme.scaled(12, prefs))),
+                                Text('${prefs.borderRadius.round()} px', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
+                              ],
+                            ),
+                            Slider(
+                              value: prefs.borderRadius.clamp(4.0, 18.0),
+                              min: 4,
+                              max: 18,
+                              divisions: 14,
+                              onChanged: (v) => state.updatePreferences(prefs.copyWith(borderRadius: v.roundToDouble())),
+                            ),
+                            const SizedBox(height: 12),
+                            // Live Preview Box
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AppTheme.surfaceSubtle(context, prefs),
+                                borderRadius: BorderRadius.circular(prefs.borderRadius),
+                                border: Border.all(color: AppTheme.border(context, prefs)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Live Preview', style: TextStyle(fontSize: AppTheme.scaled(11, prefs), fontWeight: FontWeight.w700, color: AppTheme.textSecondary(context, prefs))),
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      AppStatChip(label: 'Total', value: '${prefs.currencySymbol}16,500', color: accent, prefs: prefs),
+                                      AppStatusBadge(status: AppStrings.statusPaid, prefs: prefs),
+                                      AppStatusBadge(status: AppStrings.statusPartial, prefs: prefs),
+                                      AppStatusBadge(status: AppStrings.statusUnpaid, prefs: prefs),
+                                    ],
+                                  ),
+                                ],
                               ),
                             ),
-                          SizedBox(width: 140, child: AppTextField(label: 'Custom Hex', controller: _hexCtrl, prefs: prefs)),
-                          ElevatedButton(
-                            onPressed: () {
-                              var h = _hexCtrl.text.trim();
-                              if (!h.startsWith('#')) h = '#$h';
-                              if (RegExp(r'^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$').hasMatch(h)) {
-                                state.updatePreferences(prefs.copyWith(accentColorHex: h.toUpperCase()));
-                              } else {
-                                AppSnackBar.showError(context, message: 'Invalid 6-digit hex code.');
-                              }
-                            },
-                            child: const Text('Apply'),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 18),
-                      AppTextField(label: 'Company Name (PDF Header)', controller: _companyCtrl, prefs: prefs),
-                      const SizedBox(height: 12),
-                      AppTextField(label: 'PDF Footer Note', controller: _footerCtrl, prefs: prefs),
-                      const SizedBox(height: 18),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          OutlinedButton(
-                            onPressed: () async {
-                              const def = AppPreferences();
-                              _companyCtrl.text = def.companyName;
-                              _hexCtrl.text = def.accentColorHex;
-                              _footerCtrl.text = def.pdfFooterNote;
-                              await state.updatePreferences(def);
-                              if (context.mounted) AppSnackBar.showSuccess(context, message: AppStrings.msgSettingsSaved);
-                            },
-                            child: const Text(AppStrings.btnResetDefaults),
-                          ),
-                          const SizedBox(width: 10),
-                          ElevatedButton(
-                            onPressed: () async {
-                              await state.updatePreferences(prefs.copyWith(
-                                companyName: _companyCtrl.text.trim().isEmpty ? AppStrings.appTitle : _companyCtrl.text.trim(),
-                                pdfFooterNote: _footerCtrl.text.trim(),
-                              ));
-                              if (context.mounted) AppSnackBar.showSuccess(context, message: AppStrings.msgSettingsSaved);
-                            },
-                            style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
-                            child: const Text(AppStrings.btnSave),
-                          ),
-                        ],
+                    ),
+                    const SizedBox(width: 16),
+                    // Right Column: Accent Colors & Business Branding
+                    Expanded(
+                      child: _panel(
+                        context,
+                        prefs,
+                        title: 'Accent Colors & Business Branding',
+                        icon: Icons.color_lens_rounded,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Accent Color Palette', style: TextStyle(fontSize: AppTheme.scaled(12, prefs), fontWeight: FontWeight.w600, color: AppTheme.textSecondary(context, prefs))),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                for (final hex in AppTheme.accentPalette)
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(8),
+                                    onTap: () {
+                                      _hexCtrl.text = hex;
+                                      _syncedHex = hex;
+                                      state.updatePreferences(prefs.copyWith(accentColorHex: hex));
+                                    },
+                                    child: Container(
+                                      width: 30,
+                                      height: 30,
+                                      decoration: BoxDecoration(
+                                        color: AppTheme.parseColor(hex),
+                                        borderRadius: BorderRadius.circular(7),
+                                        border: Border.all(
+                                          color: prefs.accentColorHex.toUpperCase() == hex.toUpperCase()
+                                              ? (prefs.isDark ? Colors.white : Colors.black)
+                                              : Colors.transparent,
+                                          width: 2.2,
+                                        ),
+                                      ),
+                                      child: prefs.accentColorHex.toUpperCase() == hex.toUpperCase()
+                                          ? Icon(Icons.check_rounded, size: 16, color: AppTheme.contrastText(AppTheme.parseColor(hex)))
+                                          : null,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                SizedBox(width: 140, child: AppTextField(label: 'Custom Hex', controller: _hexCtrl, prefs: prefs)),
+                                const SizedBox(width: 8),
+                                ElevatedButton(
+                                  onPressed: () {
+                                    var h = _hexCtrl.text.trim();
+                                    if (!h.startsWith('#')) h = '#$h';
+                                    if (RegExp(r'^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$').hasMatch(h)) {
+                                      final upper = h.toUpperCase();
+                                      _syncedHex = upper;
+                                      state.updatePreferences(prefs.copyWith(accentColorHex: upper));
+                                    } else {
+                                      AppSnackBar.showError(context, message: 'Invalid 6-digit hex code (e.g. #6366F1).');
+                                    }
+                                  },
+                                  child: const Text('Apply'),
+                                ),
+                              ],
+                            ),
+                            const Divider(height: 24),
+                            Row(
+                              children: [
+                                Expanded(flex: 3, child: AppTextField(label: 'Company Name (PDF Header)', controller: _companyCtrl, prefs: prefs)),
+                                const SizedBox(width: 10),
+                                Expanded(child: AppTextField(label: 'Currency', controller: _currencyCtrl, prefs: prefs)),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(child: AppTextField(label: 'Phone', controller: _phoneCtrl, prefs: prefs)),
+                                const SizedBox(width: 10),
+                                Expanded(child: AppTextField(label: 'GSTIN', controller: _gstCtrl, prefs: prefs)),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            AppTextField(label: 'Company Address', controller: _addressCtrl, prefs: prefs),
+                            const SizedBox(height: 10),
+                            AppTextField(label: 'PDF Footer Note', controller: _footerCtrl, prefs: prefs),
+                          ],
+                        ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
-  Widget _panel(BuildContext context, AppPreferences prefs, {required String title, required Widget child}) {
+  Widget _panel(
+    BuildContext context,
+    AppPreferences prefs, {
+    required String title,
+    required IconData icon,
+    required Widget child,
+  }) {
+    final accent = AppTheme.parseColor(prefs.accentColorHex);
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppTheme.cardBg(context, prefs),
         borderRadius: BorderRadius.circular(prefs.borderRadius),
@@ -214,7 +359,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: TextStyle(fontSize: AppTheme.scaled(16, prefs), fontWeight: FontWeight.w800)),
+          Row(
+            children: [
+              Icon(icon, size: 17, color: accent),
+              const SizedBox(width: 8),
+              Text(title, style: TextStyle(fontSize: AppTheme.scaled(14, prefs), fontWeight: FontWeight.w800)),
+            ],
+          ),
           const SizedBox(height: 14),
           child,
         ],

@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/database/backup_restore_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/excel_grid_table.dart';
 import '../../providers/material_state.dart';
@@ -91,6 +92,18 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
 
   Future<void> _restore(LedgerState state, {required bool merge}) async {
     if (_pendingJson == null) return;
+    final ok = await AppConfirmDialog.show(
+      context,
+      title: merge ? 'Confirm Smart Merge?' : 'Confirm Full Overwrite?',
+      message: merge
+          ? 'This will merge ${_preview?.materialCount ?? 0} materials and suppliers from "$_selectedName" into your existing database.'
+          : 'WARNING: This will replace ALL existing materials, suppliers, products, and settings with "$_selectedName". This cannot be undone.',
+      confirmLabel: merge ? 'Smart Merge' : 'Full Overwrite',
+      confirmColor: merge ? AppTheme.parseColor(state.prefs.accentColorHex) : AppTheme.dangerRed,
+      icon: merge ? Icons.merge_type_rounded : Icons.warning_amber_rounded,
+      prefs: state.prefs,
+    );
+    if (!ok || !mounted) return;
     setState(() => _busy = true);
     try {
       await state.restoreBackupJson(_pendingJson!, merge: merge);
@@ -178,7 +191,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                           children: [
                             ElevatedButton(
                               onPressed: _busy ? null : () => _restore(state, merge: true),
-                              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.tealAccent, foregroundColor: Colors.white),
+                              style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
                               child: const Text('Smart Merge'),
                             ),
                             ElevatedButton(

@@ -62,9 +62,6 @@ class _MainShellState extends State<_MainShell> {
     final accent = AppTheme.parseColor(prefs.accentColorHex);
     const pages = [
       MaterialsSheetScreen(),
-      MaterialsSheetScreen(lockedCategory: AppStrings.catSequence),
-      MaterialsSheetScreen(lockedCategory: AppStrings.catBeads),
-      MaterialsSheetScreen(lockedCategory: AppStrings.catThread),
       ChallansScreen(),
       SuppliersCatalogScreen(),
       PdfReportsScreen(),
@@ -108,9 +105,6 @@ class _MainShellState extends State<_MainShell> {
             selectedIconTheme: IconThemeData(color: accent),
             destinations: [
               navItem(Icons.inventory_2_outlined, Icons.inventory_2_rounded, AppStrings.navAllMaterials),
-              navItem(Icons.auto_awesome_outlined, Icons.auto_awesome_rounded, AppStrings.navSequence),
-              navItem(Icons.blur_circular_outlined, Icons.blur_circular_rounded, AppStrings.navBeads),
-              navItem(Icons.line_style_outlined, Icons.line_style_rounded, AppStrings.navThread),
               navItem(Icons.receipt_long_outlined, Icons.receipt_long_rounded, AppStrings.navChallans),
               navItem(Icons.storefront_outlined, Icons.storefront_rounded, AppStrings.navSuppliers),
               navItem(Icons.picture_as_pdf_outlined, Icons.picture_as_pdf_rounded, AppStrings.navPdfReports),

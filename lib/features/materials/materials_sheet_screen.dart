@@ -9,18 +9,22 @@ import '../../core/constants/app_strings.dart';
 import '../../core/export/material_pdf_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_parse_utils.dart';
+import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_dropdown.dart';
 import '../../core/widgets/app_pagination_bar.dart';
 import '../../core/widgets/app_snack_bar.dart';
+import '../../core/widgets/app_stat_chip.dart';
+import '../../core/widgets/app_status_badge.dart';
 import '../../core/widgets/excel_grid_table.dart';
+import '../../models/app_preferences.dart';
 import '../../models/material_entry.dart';
 import '../../providers/material_state.dart';
 import 'add_edit_material_dialog.dart';
 import 'add_material_batch_screen.dart';
 import 'challan_details_dialog.dart';
 
-/// Zero-horizontal-scroll Excel Material Sheet supporting dedicated Sequence/Beads/Thread views,
-/// search suggestions, and cascading Category -> Party -> Material filters.
+/// Zero-horizontal-scroll Excel Material Sheet with 2nd-line category tabs,
+/// inline cascading filters, and visual grouping for same Date+Challan+Supplier+Category.
 class MaterialsSheetScreen extends StatefulWidget {
   final String? lockedCategory;
   const MaterialsSheetScreen({super.key, this.lockedCategory});
@@ -46,6 +50,15 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  int get _activeFilterCount {
+    int c = 0;
+    if (_supplierFilter != 'All Suppliers') c++;
+    if (_productFilter != 'All Materials') c++;
+    if (_statusFilter != 'All Status') c++;
+    if (_dateRange != null) c++;
+    return c;
   }
 
   List<String> _suppliersForCategory(LedgerState state) {
@@ -81,7 +94,7 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
   List<MaterialEntry> _filtered(LedgerState state) {
     final q = _searchCtrl.text.trim().toLowerCase();
     final cat = _effectiveCategory;
-    return state.items.where((i) {
+    final list = state.items.where((i) {
       if (cat != AppStrings.catAll && i.category != cat) return false;
       if (_supplierFilter != 'All Suppliers' && i.supplierName != _supplierFilter) return false;
       if (_productFilter != 'All Materials' && i.productName != _productFilter) return false;
@@ -102,10 +115,34 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
       }
       return true;
     }).toList();
+
+    // Keep same Date + Challan + Supplier + Category entries adjacent for clean grouping
+    list.sort((a, b) {
+      final dc = DateParseUtils.dateOnly(b.date).compareTo(DateParseUtils.dateOnly(a.date));
+      if (dc != 0) return dc;
+      final cc = a.challanNo.trim().toLowerCase().compareTo(b.challanNo.trim().toLowerCase());
+      if (cc != 0) return cc;
+      final sc = a.supplierName.trim().toLowerCase().compareTo(b.supplierName.trim().toLowerCase());
+      if (sc != 0) return sc;
+      final catC = a.category.trim().toLowerCase().compareTo(b.category.trim().toLowerCase());
+      if (catC != 0) return catC;
+      return (a.id ?? 0).compareTo(b.id ?? 0);
+    });
+    return list;
+  }
+
+  static bool _isSameChallanGroup(MaterialEntry prev, MaterialEntry curr) {
+    final ch = curr.challanNo.trim().toLowerCase();
+    if (ch.isEmpty) return false;
+    return DateParseUtils.dateOnly(prev.date) == DateParseUtils.dateOnly(curr.date) &&
+        prev.challanNo.trim().toLowerCase() == ch &&
+        prev.supplierName.trim().toLowerCase() == curr.supplierName.trim().toLowerCase() &&
+        prev.category.trim().toLowerCase() == curr.category.trim().toLowerCase();
   }
 
   Future<void> _exportExcel(List<MaterialEntry> rows) async {
     final book = xl.Excel.createExcel();
+    book.rename('Sheet1', 'Materials');
     final sheet = book['Materials'];
     sheet.appendRow([
       xl.TextCellValue(AppStrings.colId),
@@ -121,13 +158,15 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
       xl.TextCellValue(AppStrings.colDue),
       xl.TextCellValue(AppStrings.colStatus),
     ]);
-    for (final m in rows) {
+    for (int i = 0; i < rows.length; i++) {
+      final m = rows[i];
+      final grouped = i > 0 && _isSameChallanGroup(rows[i - 1], m);
       sheet.appendRow([
         xl.IntCellValue(m.id ?? 0),
-        xl.TextCellValue(DateParseUtils.formatDmy(m.date)),
-        xl.TextCellValue(m.challanNo),
-        xl.TextCellValue(m.supplierName),
-        xl.TextCellValue(m.category),
+        xl.TextCellValue(grouped ? '' : DateParseUtils.formatDmy(m.date)),
+        xl.TextCellValue(grouped ? '' : m.challanNo),
+        xl.TextCellValue(grouped ? '' : m.supplierName),
+        xl.TextCellValue(grouped ? '' : m.category),
         xl.TextCellValue(m.productName),
         xl.DoubleCellValue(m.qty),
         xl.DoubleCellValue(m.rate),
@@ -145,6 +184,17 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
       bytes: Uint8List.fromList(bytes),
     );
     if (uri != null && mounted) AppSnackBar.showSuccess(context, message: 'Excel exported: ${uri.toFilePath()}');
+  }
+
+  void _resetFilters() {
+    setState(() {
+      _supplierFilter = 'All Suppliers';
+      _productFilter = 'All Materials';
+      _statusFilter = 'All Status';
+      _dateRange = null;
+      _searchCtrl.clear();
+      _page = 1;
+    });
   }
 
   @override
@@ -173,56 +223,33 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
     }.toList()
       ..sort();
 
-    return Stack(
+    final cur = prefs.currencySymbol;
+    final fmt = NumberFormat('#,##,##0.00');
+
+    return Column(
       children: [
-        Column(
-          children: [
-            // Toolbar
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: AppTheme.cardBg(context, prefs),
-                border: Border(bottom: BorderSide(color: AppTheme.border(context, prefs))),
-              ),
-              child: Row(
+        // 2-Line Header: Line 1 = Title, Search, Actions | Line 2 = 4 Category Tabs + KPI Chips
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          decoration: BoxDecoration(
+            color: AppTheme.cardBg(context, prefs),
+            border: Border(bottom: BorderSide(color: AppTheme.border(context, prefs))),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Line 1: Title + Search + Actions
+              Row(
                 children: [
-                  ElevatedButton.icon(
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => AddMaterialBatchScreen(initialCategory: _effectiveCategory)),
-                    ),
-                    icon: const Icon(Icons.add_rounded, size: 16),
-                    label: const Text(AppStrings.btnAddMaterial),
-                    style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
+                  Icon(Icons.inventory_2_rounded, size: 18, color: accent),
+                  const SizedBox(width: 8),
+                  Text(
+                    widget.lockedCategory == null ? 'All Materials Ledger' : '${widget.lockedCategory} Register',
+                    style: TextStyle(fontSize: AppTheme.scaled(15, prefs), fontWeight: FontWeight.w800),
                   ),
-                  const SizedBox(width: 10),
-                  if (widget.lockedCategory == null) ...[
-                    SegmentedButton<String>(
-                      segments: [
-                        ButtonSegment(value: AppStrings.catAll, label: Text('All (${state.items.length})')),
-                        ButtonSegment(value: AppStrings.catSequence, label: Text('Seq (${state.items.where((i) => i.category == AppStrings.catSequence).length})')),
-                        ButtonSegment(value: AppStrings.catBeads, label: Text('Beads (${state.items.where((i) => i.category == AppStrings.catBeads).length})')),
-                        ButtonSegment(value: AppStrings.catThread, label: Text('Thread (${state.items.where((i) => i.category == AppStrings.catThread).length})')),
-                      ],
-                      selected: {_category},
-                      onSelectionChanged: (v) => setState(() {
-                        _category = v.first;
-                        _supplierFilter = 'All Suppliers';
-                        _productFilter = 'All Materials';
-                        _page = 1;
-                      }),
-                    ),
-                    const SizedBox(width: 10),
-                  ] else ...[
-                    Text(
-                      '${widget.lockedCategory} Register (${rows.length})',
-                      style: TextStyle(fontSize: AppTheme.scaled(16, prefs), fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(width: 12),
-                  ],
-                  // Search with Suggestions
+                  const SizedBox(width: 14),
                   SizedBox(
-                    width: 240,
+                    width: 250,
                     child: Autocomplete<String>(
                       optionsBuilder: (tv) {
                         final q = tv.text.trim().toLowerCase();
@@ -257,13 +284,22 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
                                     },
                                   )
                                 : null,
-                            isDense: true,
                           ),
                         );
                       },
                     ),
                   ),
                   const Spacer(),
+                  ElevatedButton.icon(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => AddMaterialBatchScreen(initialCategory: _effectiveCategory)),
+                    ),
+                    icon: const Icon(Icons.add_rounded, size: 16),
+                    label: const Text(AppStrings.btnAddMaterial),
+                    style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
+                  ),
+                  const SizedBox(width: 8),
                   OutlinedButton.icon(
                     onPressed: rows.isEmpty
                         ? null
@@ -284,210 +320,321 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
                     label: const Text(AppStrings.btnExportExcel),
                   ),
                   const SizedBox(width: 8),
-                  ElevatedButton.icon(
+                  OutlinedButton.icon(
                     onPressed: () => setState(() => _showFilters = !_showFilters),
-                    icon: Icon(_showFilters ? Icons.chevron_right_rounded : Icons.tune_rounded, size: 16),
-                    label: Text(_showFilters ? AppStrings.btnHideFilters : AppStrings.btnFilters),
+                    icon: Icon(_showFilters ? Icons.filter_alt_off_rounded : Icons.tune_rounded, size: 16),
+                    label: Text(_activeFilterCount > 0 ? '${AppStrings.btnFilters} ($_activeFilterCount)' : AppStrings.btnFilters),
+                    style: _showFilters || _activeFilterCount > 0
+                        ? OutlinedButton.styleFrom(
+                            foregroundColor: accent,
+                            side: BorderSide(color: accent),
+                          )
+                        : null,
                   ),
                 ],
               ),
-            ),
-            // Summary Strip
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-              color: AppTheme.surfaceSubtle(context, prefs),
-              child: Wrap(
-                spacing: 20,
+              const SizedBox(height: 10),
+              // Line 2: 4 Category Tabs + Live Summary Chips
+              Row(
                 children: [
-                  Text('Items: ${rows.length}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  Text('Total: ₹${NumberFormat('#,##,##0.00').format(sumTotal)}', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
-                  Text('Paid: ₹${NumberFormat('#,##,##0.00').format(sumPaid)}', style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.successGreen)),
-                  Text('Due: ₹${NumberFormat('#,##,##0.00').format(sumDue)}', style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.dangerRed)),
+                  if (widget.lockedCategory == null)
+                    _buildCategoryTabs(state, prefs, accent),
+                  const Spacer(),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      AppStatChip(label: 'Items', value: '${rows.length}', prefs: prefs),
+                      AppStatChip(label: 'Total', value: '$cur${fmt.format(sumTotal)}', color: accent, prefs: prefs),
+                      AppStatChip(label: 'Paid', value: '$cur${fmt.format(sumPaid)}', color: AppTheme.successGreen, prefs: prefs),
+                      AppStatChip(label: 'Due', value: '$cur${fmt.format(sumDue)}', color: AppTheme.dangerRed, prefs: prefs),
+                    ],
+                  ),
                 ],
               ),
-            ),
-            // Zero-Horizontal-Scroll Excel Grid
-            Expanded(
-              child: ExcelGridTable(
-                prefs: prefs,
-                emptyMessage: AppStrings.msgNoData,
-                columns: const [
-                  ExcelColumn(label: AppStrings.colId, flex: 5),
-                  ExcelColumn(label: AppStrings.colDate, flex: 9),
-                  ExcelColumn(label: AppStrings.colChallan, flex: 8),
-                  ExcelColumn(label: AppStrings.colSupplier, flex: 14),
-                  ExcelColumn(label: AppStrings.colCategory, flex: 8),
-                  ExcelColumn(label: AppStrings.colProduct, flex: 16),
-                  ExcelColumn(label: AppStrings.colSpecs, flex: 10),
-                  ExcelColumn(label: AppStrings.colQty, flex: 6, align: TextAlign.right),
-                  ExcelColumn(label: AppStrings.colRate, flex: 7, align: TextAlign.right),
-                  ExcelColumn(label: AppStrings.colAmount, flex: 9, align: TextAlign.right),
-                  ExcelColumn(label: AppStrings.colPaid, flex: 8, align: TextAlign.right),
-                  ExcelColumn(label: AppStrings.colDue, flex: 8, align: TextAlign.right),
-                  ExcelColumn(label: AppStrings.colStatus, flex: 7, align: TextAlign.center),
-                  ExcelColumn(label: AppStrings.colAction, flex: 7, align: TextAlign.center),
-                ],
-                rows: paged.map((m) {
-                  final statusColor = m.isPaid ? AppTheme.successGreen : (m.isPartial ? AppTheme.amberGold : AppTheme.dangerRed);
-                  final specs = [if (m.mm > 0) '${m.mm}mm', if (m.mtr > 0) '${m.mtr}m', if (m.itemType.isNotEmpty) m.itemType].join(' • ');
-                  return [
-                    Text('#${m.id ?? "-"}', style: TextStyle(fontSize: AppTheme.scaled(11.5, prefs))),
-                    Text(DateParseUtils.formatDmy(m.date), overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: AppTheme.scaled(11.5, prefs))),
-                    InkWell(
-                      onTap: () => showDialog(context: context, builder: (_) => ChallanDetailsDialog(challanNo: m.challanNo, supplierName: m.supplierName)),
-                      child: Text(m.challanNo.isEmpty ? '-' : m.challanNo, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, color: accent, fontSize: AppTheme.scaled(12, prefs))),
-                    ),
-                    Text(m.supplierName, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: AppTheme.scaled(12, prefs))),
-                    Text(m.category, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: AppTheme.scaled(11.5, prefs))),
-                    Text(m.productName, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, fontSize: AppTheme.scaled(12, prefs))),
-                    Text(specs.isEmpty ? '-' : specs, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: AppTheme.scaled(11, prefs))),
-                    Text('${m.qty}', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: AppTheme.scaled(12, prefs))),
-                    Text('₹${m.rate.toStringAsFixed(0)}', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: AppTheme.scaled(12, prefs))),
-                    Text('₹${m.amount.toStringAsFixed(0)}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppTheme.scaled(12, prefs))),
-                    Text('₹${m.paidAmount.toStringAsFixed(0)}', overflow: TextOverflow.ellipsis, style: TextStyle(color: AppTheme.successGreen, fontSize: AppTheme.scaled(12, prefs))),
-                    Text('₹${m.remainingAmount.toStringAsFixed(0)}', overflow: TextOverflow.ellipsis, style: TextStyle(color: AppTheme.dangerRed, fontSize: AppTheme.scaled(12, prefs))),
-                    Text(m.paymentStatus, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, color: statusColor, fontSize: AppTheme.scaled(11.5, prefs))),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                          icon: const Icon(Icons.edit_outlined, size: 16),
-                          onPressed: () => showDialog(context: context, builder: (_) => AddEditMaterialDialog(existing: m)),
-                        ),
-                        IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                          icon: const Icon(Icons.delete_outline, size: 16, color: AppTheme.dangerRed),
-                          onPressed: () async {
-                            await state.deleteMaterial(m);
-                            if (context.mounted) AppSnackBar.showInfo(context, message: AppStrings.msgDeleted);
-                          },
-                        ),
-                      ],
-                    ),
-                  ];
-                }).toList(),
-              ),
-            ),
-            AppPaginationBar(
-              currentPage: safePage,
-              totalPages: totalPages,
-              totalItems: rows.length,
-              rowsPerPage: _rowsPerPage,
-              prefs: prefs,
-              onPageChanged: (p) => setState(() => _page = p),
-              onRowsPerPageChanged: (n) => setState(() {
-                _rowsPerPage = n;
-                _page = 1;
-              }),
-            ),
-          ],
+            ],
+          ),
         ),
+        // Collapsible Inline Filter Bar
         if (_showFilters)
-          Positioned(
-            top: 56,
-            right: 0,
-            bottom: 0,
-            width: 300,
-            child: Material(
-              elevation: 14,
-              color: AppTheme.cardBg(context, prefs),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Text('Smart Cascading Filters', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                        const Spacer(),
-                        IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => setState(() => _showFilters = false)),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    AppDropdown<String>(
-                      label: 'Party / Supplier (Filtered by $_effectiveCategory)',
-                      value: safeParty,
-                      prefs: prefs,
-                      items: [
-                        const DropdownMenuItem(value: 'All Suppliers', child: Text('All Suppliers')),
-                        ...partyOptions.map((s) => DropdownMenuItem(value: s, child: Text(s))),
-                      ],
-                      onChanged: (v) {
-                        final nextParty = v ?? 'All Suppliers';
-                        setState(() {
-                          _supplierFilter = nextParty;
-                          final prods = _productsForFilter(state);
-                          if (nextParty != 'All Suppliers' && prods.length == 1) {
-                            _productFilter = prods.first;
-                          } else if (!prods.contains(_productFilter)) {
-                            _productFilter = 'All Materials';
-                          }
-                          _page = 1;
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                    AppDropdown<String>(
-                      label: 'Material / Product (Auto-Matched)',
-                      value: safeProduct,
-                      prefs: prefs,
-                      items: [
-                        const DropdownMenuItem(value: 'All Materials', child: Text('All Materials')),
-                        ...productOptions.map((p) => DropdownMenuItem(value: p, child: Text(p))),
-                      ],
-                      onChanged: (v) => setState(() {
-                        _productFilter = v ?? 'All Materials';
-                        _page = 1;
-                      }),
-                    ),
-                    const SizedBox(height: 10),
-                    AppDropdown<String>(
-                      label: AppStrings.colStatus,
-                      value: _statusFilter,
-                      prefs: prefs,
-                      items: const [
-                        DropdownMenuItem(value: 'All Status', child: Text('All Status')),
-                        DropdownMenuItem(value: AppStrings.statusUnpaid, child: Text(AppStrings.statusUnpaid)),
-                        DropdownMenuItem(value: AppStrings.statusPartial, child: Text(AppStrings.statusPartial)),
-                        DropdownMenuItem(value: AppStrings.statusPaid, child: Text(AppStrings.statusPaid)),
-                      ],
-                      onChanged: (v) => setState(() => _statusFilter = v ?? 'All Status'),
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        final picked = await showDateRangePicker(context: context, firstDate: DateTime(2015), lastDate: DateTime(2050), initialDateRange: _dateRange);
-                        if (picked != null && mounted) setState(() => _dateRange = picked);
-                      },
-                      icon: const Icon(Icons.date_range_rounded, size: 16),
-                      label: Text(_dateRange == null ? 'All Dates' : '${DateParseUtils.formatDmy(_dateRange!.start)} → ${DateParseUtils.formatDmy(_dateRange!.end)}'),
-                    ),
-                    const Spacer(),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton(
-                        onPressed: () => setState(() {
-                          _category = AppStrings.catAll;
-                          _supplierFilter = 'All Suppliers';
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppTheme.surfaceSubtle(context, prefs),
+              border: Border(bottom: BorderSide(color: AppTheme.border(context, prefs))),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: AppDropdown<String>(
+                    label: 'Supplier / Party',
+                    value: safeParty,
+                    prefs: prefs,
+                    items: [
+                      const DropdownMenuItem(value: 'All Suppliers', child: Text('All Suppliers')),
+                      ...partyOptions.map((s) => DropdownMenuItem(value: s, child: Text(s, overflow: TextOverflow.ellipsis))),
+                    ],
+                    onChanged: (v) {
+                      final nextParty = v ?? 'All Suppliers';
+                      setState(() {
+                        _supplierFilter = nextParty;
+                        final prods = _productsForFilter(state);
+                        if (nextParty != 'All Suppliers' && prods.length == 1) {
+                          _productFilter = prods.first;
+                        } else if (!prods.contains(_productFilter)) {
                           _productFilter = 'All Materials';
-                          _statusFilter = 'All Status';
-                          _dateRange = null;
-                          _searchCtrl.clear();
-                          _page = 1;
-                        }),
-                        child: const Text(AppStrings.btnResetFilters),
-                      ),
+                        }
+                        _page = 1;
+                      });
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: AppDropdown<String>(
+                    label: 'Material / Product',
+                    value: safeProduct,
+                    prefs: prefs,
+                    items: [
+                      const DropdownMenuItem(value: 'All Materials', child: Text('All Materials')),
+                      ...productOptions.map((p) => DropdownMenuItem(value: p, child: Text(p, overflow: TextOverflow.ellipsis))),
+                    ],
+                    onChanged: (v) => setState(() {
+                      _productFilter = v ?? 'All Materials';
+                      _page = 1;
+                    }),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: AppDropdown<String>(
+                    label: AppStrings.colStatus,
+                    value: _statusFilter,
+                    prefs: prefs,
+                    items: const [
+                      DropdownMenuItem(value: 'All Status', child: Text('All Status')),
+                      DropdownMenuItem(value: AppStrings.statusUnpaid, child: Text(AppStrings.statusUnpaid)),
+                      DropdownMenuItem(value: AppStrings.statusPartial, child: Text(AppStrings.statusPartial)),
+                      DropdownMenuItem(value: AppStrings.statusPaid, child: Text(AppStrings.statusPaid)),
+                    ],
+                    onChanged: (v) => setState(() {
+                      _statusFilter = v ?? 'All Status';
+                      _page = 1;
+                    }),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final picked = await showDateRangePicker(
+                      context: context,
+                      firstDate: DateTime(2015),
+                      lastDate: DateTime(2050),
+                      initialDateRange: _dateRange,
+                    );
+                    if (picked != null && mounted) {
+                      setState(() {
+                        _dateRange = picked;
+                        _page = 1;
+                      });
+                    }
+                  },
+                  icon: const Icon(Icons.date_range_rounded, size: 16),
+                  label: Text(_dateRange == null
+                      ? 'All Dates'
+                      : '${DateParseUtils.formatDmy(_dateRange!.start)} → ${DateParseUtils.formatDmy(_dateRange!.end)}'),
+                ),
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  onPressed: _resetFilters,
+                  icon: const Icon(Icons.clear_all_rounded, size: 16),
+                  label: const Text(AppStrings.btnResetFilters),
+                ),
+              ],
+            ),
+          ),
+        // Zero-Horizontal-Scroll Excel Grid with Same-Challan Grouping
+        Expanded(
+          child: ExcelGridTable(
+            prefs: prefs,
+            emptyMessage: AppStrings.msgNoData,
+            columns: const [
+              ExcelColumn(label: AppStrings.colId, flex: 5),
+              ExcelColumn(label: AppStrings.colDate, flex: 9),
+              ExcelColumn(label: AppStrings.colChallan, flex: 8),
+              ExcelColumn(label: AppStrings.colSupplier, flex: 14),
+              ExcelColumn(label: AppStrings.colCategory, flex: 8),
+              ExcelColumn(label: AppStrings.colProduct, flex: 16),
+              ExcelColumn(label: AppStrings.colSpecs, flex: 10),
+              ExcelColumn(label: AppStrings.colQty, flex: 6, align: TextAlign.right),
+              ExcelColumn(label: AppStrings.colRate, flex: 7, align: TextAlign.right),
+              ExcelColumn(label: AppStrings.colAmount, flex: 9, align: TextAlign.right),
+              ExcelColumn(label: AppStrings.colPaid, flex: 8, align: TextAlign.right),
+              ExcelColumn(label: AppStrings.colDue, flex: 8, align: TextAlign.right),
+              ExcelColumn(label: AppStrings.colStatus, flex: 7, align: TextAlign.center),
+              ExcelColumn(label: AppStrings.colAction, flex: 7, align: TextAlign.center),
+            ],
+            rows: [
+              for (int idx = 0; idx < paged.length; idx++)
+                _buildRow(context, state, prefs, accent, cur, paged, idx),
+            ],
+          ),
+        ),
+        AppPaginationBar(
+          currentPage: safePage,
+          totalPages: totalPages,
+          totalItems: rows.length,
+          rowsPerPage: _rowsPerPage,
+          prefs: prefs,
+          onPageChanged: (p) => setState(() => _page = p),
+          onRowsPerPageChanged: (n) => setState(() {
+            _rowsPerPage = n;
+            _page = 1;
+          }),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCategoryTabs(LedgerState state, AppPreferences prefs, Color accent) {
+    final tabs = [
+      (AppStrings.catAll, 'All', state.items.length),
+      (AppStrings.catSequence, 'Sequence', state.items.where((i) => i.category == AppStrings.catSequence).length),
+      (AppStrings.catBeads, 'Beads', state.items.where((i) => i.category == AppStrings.catBeads).length),
+      (AppStrings.catThread, 'Thread', state.items.where((i) => i.category == AppStrings.catThread).length),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceSubtle(context, prefs),
+        borderRadius: BorderRadius.circular(prefs.borderRadius),
+        border: Border.all(color: AppTheme.border(context, prefs)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final t in tabs)
+            Padding(
+              padding: const EdgeInsets.only(right: 2),
+              child: InkWell(
+                borderRadius: BorderRadius.circular((prefs.borderRadius - 2).clamp(2, 16)),
+                onTap: () => setState(() {
+                  _category = t.$1;
+                  _supplierFilter = 'All Suppliers';
+                  _productFilter = 'All Materials';
+                  _page = 1;
+                }),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 140),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: _category == t.$1 ? accent : Colors.transparent,
+                    borderRadius: BorderRadius.circular((prefs.borderRadius - 2).clamp(2, 16)),
+                  ),
+                  child: Text(
+                    '${t.$2} (${t.$3})',
+                    style: TextStyle(
+                      fontSize: AppTheme.scaled(11.5, prefs),
+                      fontWeight: FontWeight.w700,
+                      color: _category == t.$1 ? AppTheme.contrastText(accent) : AppTheme.textSecondary(context, prefs),
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
+  }
+
+  List<Widget> _buildRow(
+    BuildContext context,
+    LedgerState state,
+    AppPreferences prefs,
+    Color accent,
+    String cur,
+    List<MaterialEntry> paged,
+    int idx,
+  ) {
+    final m = paged[idx];
+    final groupedWithPrev = idx > 0 && _isSameChallanGroup(paged[idx - 1], m);
+    final specs = [
+      if (m.mm > 0) '${m.mm}mm',
+      if (m.mtr > 0) '${m.mtr}m',
+      if (m.itemType.isNotEmpty) m.itemType,
+    ].join(' • ');
+
+    return [
+      Text('#${m.id ?? "-"}', style: TextStyle(fontSize: AppTheme.scaled(11, prefs), color: AppTheme.textSecondary(context, prefs))),
+      Text(
+        groupedWithPrev ? '' : DateParseUtils.formatDmy(m.date),
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: AppTheme.scaled(11.5, prefs)),
+      ),
+      groupedWithPrev
+          ? Text('↳', style: TextStyle(fontSize: AppTheme.scaled(12, prefs), color: AppTheme.textSecondary(context, prefs)))
+          : InkWell(
+              onTap: () => showDialog(context: context, builder: (_) => ChallanDetailsDialog(challanNo: m.challanNo, supplierName: m.supplierName)),
+              child: Text(
+                m.challanNo.isEmpty ? '-' : m.challanNo,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontWeight: FontWeight.bold, color: accent, fontSize: AppTheme.scaled(11.5, prefs)),
+              ),
+            ),
+      Text(
+        groupedWithPrev ? '' : m.supplierName,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: AppTheme.scaled(11.5, prefs), fontWeight: FontWeight.w600),
+      ),
+      Text(
+        groupedWithPrev ? '' : m.category,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: AppTheme.scaled(11, prefs)),
+      ),
+      Text(m.productName, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, fontSize: AppTheme.scaled(11.5, prefs))),
+      Text(specs.isEmpty ? '-' : specs, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: AppTheme.scaled(10.5, prefs), color: AppTheme.textSecondary(context, prefs))),
+      Text('${m.qty}', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: AppTheme.scaled(11.5, prefs))),
+      Text('$cur${m.rate.toStringAsFixed(0)}', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: AppTheme.scaled(11.5, prefs))),
+      Text('$cur${m.amount.toStringAsFixed(0)}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppTheme.scaled(11.5, prefs))),
+      Text('$cur${m.paidAmount.toStringAsFixed(0)}', overflow: TextOverflow.ellipsis, style: TextStyle(color: AppTheme.successGreen, fontSize: AppTheme.scaled(11.5, prefs))),
+      Text('$cur${m.remainingAmount.toStringAsFixed(0)}', overflow: TextOverflow.ellipsis, style: TextStyle(color: AppTheme.dangerRed, fontSize: AppTheme.scaled(11.5, prefs))),
+      AppStatusBadge(status: m.paymentStatus, prefs: prefs),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: 'Edit Material',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+            icon: const Icon(Icons.edit_outlined, size: 15),
+            onPressed: () => showDialog(context: context, builder: (_) => AddEditMaterialDialog(existing: m)),
+          ),
+          IconButton(
+            tooltip: 'Delete Material',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+            icon: const Icon(Icons.delete_outline, size: 15, color: AppTheme.dangerRed),
+            onPressed: () async {
+              final ok = await AppConfirmDialog.show(
+                context,
+                title: 'Delete Material?',
+                message: 'Move "${m.productName}" (Challan ${m.challanNo.isEmpty ? "-" : m.challanNo}) to Trash?',
+                confirmLabel: 'Delete',
+                confirmColor: AppTheme.dangerRed,
+                icon: Icons.delete_outline_rounded,
+                prefs: prefs,
+              );
+              if (!ok || !context.mounted) return;
+              await state.deleteMaterial(m);
+              if (context.mounted) AppSnackBar.showInfo(context, message: AppStrings.msgDeleted);
+            },
+          ),
+        ],
+      ),
+    ];
   }
 }

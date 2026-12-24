@@ -6,6 +6,7 @@ import '../../core/constants/app_strings.dart';
 import '../../core/export/material_pdf_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_parse_utils.dart';
+import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../providers/material_state.dart';
@@ -120,6 +121,15 @@ class _ChallanDetailsDialogState extends State<ChallanDetailsDialog> {
         ElevatedButton(
           onPressed: () async {
             final amt = double.tryParse(_payCtrl.text.trim()) ?? total;
+            final ok = await AppConfirmDialog.show(
+              context,
+              title: 'Confirm Payment Update?',
+              message: 'Set total paid amount for Challan #${widget.challanNo} to ₹${amt.toStringAsFixed(2)}?',
+              confirmLabel: 'Update Payment',
+              icon: Icons.payments_rounded,
+              prefs: prefs,
+            );
+            if (!ok || !context.mounted) return;
             await state.recordChallanPayment(
               challanNo: widget.challanNo,
               supplierName: widget.supplierName,

@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/export/material_pdf_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_confirm_dialog.dart';
+import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/excel_grid_table.dart';
 import '../../providers/material_state.dart';
 import 'supplier_form_screen.dart';
@@ -129,7 +131,19 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
                 constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                 icon: const Icon(Icons.delete_outline, size: 16, color: AppTheme.dangerRed),
                 onPressed: () async {
-                  if (s.id != null) await state.deleteSupplier(s.id!);
+                  if (s.id == null) return;
+                  final ok = await AppConfirmDialog.show(
+                    context,
+                    title: 'Delete Supplier?',
+                    message: 'Delete supplier "${s.name}" from your directory?',
+                    confirmLabel: 'Delete',
+                    confirmColor: AppTheme.dangerRed,
+                    icon: Icons.delete_outline_rounded,
+                    prefs: prefs,
+                  );
+                  if (!ok || !context.mounted) return;
+                  await state.deleteSupplier(s.id!);
+                  if (context.mounted) AppSnackBar.showInfo(context, message: 'Supplier "${s.name}" deleted.');
                 },
               ),
             ],
@@ -168,7 +182,19 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
             constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
             icon: const Icon(Icons.delete_outline, size: 16, color: AppTheme.dangerRed),
             onPressed: () async {
-              if (p.id != null) await state.deleteProduct(p.id!);
+              if (p.id == null) return;
+              final ok = await AppConfirmDialog.show(
+                context,
+                title: 'Delete Product?',
+                message: 'Remove "${p.name}" from the product catalog?',
+                confirmLabel: 'Delete',
+                confirmColor: AppTheme.dangerRed,
+                icon: Icons.delete_outline_rounded,
+                prefs: prefs,
+              );
+              if (!ok || !context.mounted) return;
+              await state.deleteProduct(p.id!);
+              if (context.mounted) AppSnackBar.showInfo(context, message: 'Product "${p.name}" deleted.');
             },
           ),
         ];

@@ -109,6 +109,27 @@ class LedgerState extends ChangeNotifier {
     await reloadAll();
   }
 
+  Future<void> saveChallan({
+    String? oldChallanNo,
+    String? oldSupplierName,
+    required List<MaterialEntry> items,
+  }) async {
+    await _db.replaceChallanItems(
+      oldChallanNo: oldChallanNo,
+      oldSupplierName: oldSupplierName,
+      nextItems: items,
+    );
+    await reloadAll();
+  }
+
+  Future<void> deleteChallan({
+    required String challanNo,
+    required String supplierName,
+  }) async {
+    await _db.deleteChallan(challanNo: challanNo, supplierName: supplierName);
+    await reloadAll();
+  }
+
   Future<void> recordChallanPayment({
     required String challanNo,
     required String supplierName,
