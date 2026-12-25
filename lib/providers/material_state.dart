@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/constants/app_strings.dart';
 import '../core/database/app_database.dart';
 import '../core/database/backup_restore_service.dart';
 import '../models/app_preferences.dart';
@@ -63,6 +64,28 @@ class LedgerState extends ChangeNotifier {
   double supplierPending(String supplierName) => _items
       .where((i) => i.supplierName.toLowerCase() == supplierName.toLowerCase())
       .fold(0.0, (s, i) => s + i.remainingAmount);
+
+  /// Infers a supplier's primary category from their linked products (or past challans).
+  String supplierPrimaryCategory(String supplierName) {
+    final target = supplierName.trim().toLowerCase();
+    if (target.isEmpty) return AppStrings.catSequence;
+
+    final counts = <String, int>{};
+    for (final sp in _supplierProducts) {
+      if (sp.supplierName.trim().toLowerCase() == target) {
+        counts[sp.category] = (counts[sp.category] ?? 0) + 1;
+      }
+    }
+    if (counts.isEmpty) {
+      for (final m in _items) {
+        if (m.supplierName.trim().toLowerCase() == target) {
+          counts[m.category] = (counts[m.category] ?? 0) + 1;
+        }
+      }
+    }
+    if (counts.isEmpty) return AppStrings.catSequence;
+    return counts.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
+  }
 
   List<ChallanSummary> get challans {
     final map = <String, List<MaterialEntry>>{};

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/export/material_pdf_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/category_specs.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_page_header.dart';
 import '../../core/widgets/app_snack_bar.dart';
@@ -230,19 +231,22 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
       return sp.supplierName.toLowerCase().contains(q) || sp.productName.toLowerCase().contains(q) || sp.category.toLowerCase().contains(q);
     }).toList();
 
+    final showMm = list.any((sp) => CategorySpecs.usesMm(sp.category) || sp.mm > 0);
+    final showMtr = list.any((sp) => CategorySpecs.usesMtr(sp.category) || sp.mtr > 0);
+
     return ExcelGridTable(
       prefs: prefs,
       emptyMessage: 'No supplier products added yet. Click a supplier to add their products.',
-      columns: const [
-        ExcelColumn(label: '#', flex: 5, align: TextAlign.center),
-        ExcelColumn(label: AppStrings.colSupplier, flex: 18),
-        ExcelColumn(label: AppStrings.colCategory, flex: 11),
-        ExcelColumn(label: AppStrings.colProduct, flex: 23),
-        ExcelColumn(label: 'Unit', flex: 8),
-        ExcelColumn(label: 'MM', flex: 8, align: TextAlign.right),
-        ExcelColumn(label: 'Mtr', flex: 8, align: TextAlign.right),
-        ExcelColumn(label: 'Fixed Rate', flex: 11, align: TextAlign.right),
-        ExcelColumn(label: AppStrings.colAction, flex: 7, align: TextAlign.center),
+      columns: [
+        const ExcelColumn(label: '#', flex: 5, align: TextAlign.center),
+        const ExcelColumn(label: AppStrings.colSupplier, flex: 18),
+        const ExcelColumn(label: AppStrings.colCategory, flex: 11),
+        const ExcelColumn(label: AppStrings.colProduct, flex: 23),
+        const ExcelColumn(label: 'Unit', flex: 8),
+        if (showMm) const ExcelColumn(label: 'MM', flex: 8, align: TextAlign.right),
+        if (showMtr) const ExcelColumn(label: 'Mtr', flex: 8, align: TextAlign.right),
+        const ExcelColumn(label: 'Fixed Rate', flex: 11, align: TextAlign.right),
+        const ExcelColumn(label: AppStrings.colAction, flex: 7, align: TextAlign.center),
       ],
       rows: [
         for (int idx = 0; idx < list.length; idx++)
@@ -254,8 +258,8 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
           Text(sp.category, style: const TextStyle(fontWeight: FontWeight.w600)),
           Text(sp.productName, style: const TextStyle(fontWeight: FontWeight.bold)),
           Text(sp.unit),
-          Text(sp.mm > 0 ? '${sp.mm}' : '-'),
-          Text(sp.mtr > 0 ? '${sp.mtr}' : '-'),
+          if (showMm) Text(CategorySpecs.usesMm(sp.category) && sp.mm > 0 ? '${sp.mm}' : '-'),
+          if (showMtr) Text(CategorySpecs.usesMtr(sp.category) && sp.mtr > 0 ? '${sp.mtr}' : '-'),
           Text('₹${sp.rate.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
           Wrap(
             spacing: 2,

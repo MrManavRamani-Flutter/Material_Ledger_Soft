@@ -1,8 +1,10 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ledger/core/constants/app_strings.dart';
 import 'package:material_ledger/core/database/app_database.dart';
 import 'package:material_ledger/core/database/backup_restore_service.dart';
 import 'package:material_ledger/core/export/material_pdf_service.dart';
+import 'package:material_ledger/core/utils/category_specs.dart';
 import 'package:material_ledger/models/app_preferences.dart';
 import 'package:material_ledger/models/material_entry.dart';
 import 'package:material_ledger/providers/material_state.dart';
@@ -166,5 +168,24 @@ void main() {
     await state.deleteChallan(challanNo: 'CH-999', supplierName: 'Khushi Fashion');
     expect(state.challans.any((c) => c.challanNo == 'CH-999'), isFalse);
     expect(state.trash.isNotEmpty, isTrue);
+  });
+
+  test('CategorySpecs and supplierPrimaryCategory reflect Thread vs Sequence vs Beads rules', () async {
+    expect(CategorySpecs.usesMm(AppStrings.catSequence), isTrue);
+    expect(CategorySpecs.usesMtr(AppStrings.catSequence), isTrue);
+    expect(CategorySpecs.defaultUnit(AppStrings.catSequence), 'firka');
+
+    expect(CategorySpecs.usesMm(AppStrings.catBeads), isTrue);
+    expect(CategorySpecs.usesMtr(AppStrings.catBeads), isFalse);
+    expect(CategorySpecs.defaultUnit(AppStrings.catBeads), 'pcs');
+
+    expect(CategorySpecs.usesMm(AppStrings.catThread), isFalse);
+    expect(CategorySpecs.usesMtr(AppStrings.catThread), isFalse);
+    expect(CategorySpecs.defaultUnit(AppStrings.catThread), 'piece');
+
+    final state = LedgerState();
+    await state.initialize();
+    expect(state.supplierPrimaryCategory('BHAGWATI JARI'), AppStrings.catThread);
+    expect(state.supplierPrimaryCategory('Khushi Fashion'), AppStrings.catSequence);
   });
 }

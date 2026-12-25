@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/category_specs.dart';
 import '../../core/utils/date_parse_utils.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_dropdown.dart';
@@ -42,9 +43,9 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
     final state = context.read<LedgerState>();
     final e = widget.existing;
     _date = e?.date ?? DateTime.now();
-    _category = e?.category ?? AppStrings.catSequence;
     final sups = state.activeSuppliers.map((s) => s.name).toList();
     _supplier = e?.supplierName ?? (sups.firstOrNull ?? '');
+    _category = e?.category ?? (_supplier.isNotEmpty ? state.supplierPrimaryCategory(_supplier) : AppStrings.catSequence);
     _challanCtrl = TextEditingController(text: e?.challanNo ?? '');
     _productCtrl = TextEditingController(text: e?.productName ?? '');
     _itemTypeCtrl = TextEditingController(text: e?.itemType ?? '');
@@ -110,8 +111,8 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
         category: _category,
         productName: _productCtrl.text.trim(),
         itemType: _itemTypeCtrl.text.trim(),
-        mm: double.tryParse(_mmCtrl.text.trim()) ?? 0.0,
-        mtr: double.tryParse(_mtrCtrl.text.trim()) ?? 0.0,
+        mm: CategorySpecs.usesMm(_category) ? (double.tryParse(_mmCtrl.text.trim()) ?? 0.0) : 0.0,
+        mtr: CategorySpecs.usesMtr(_category) ? (double.tryParse(_mtrCtrl.text.trim()) ?? 0.0) : 0.0,
         qty: qty,
         rate: rate,
         amount: amt,
@@ -201,7 +202,11 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
                             DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
                             DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
                           ],
-                          onChanged: (v) => setState(() => _category = v ?? _category),
+                          onChanged: (v) => setState(() {
+                            _category = v ?? _category;
+                            if (!CategorySpecs.usesMm(_category)) _mmCtrl.clear();
+                            if (!CategorySpecs.usesMtr(_category)) _mtrCtrl.clear();
+                          }),
                         ),
                       ),
                       SizedBox(
@@ -214,7 +219,14 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
                             const DropdownMenuItem(value: '', child: Text('Direct / No Supplier')),
                             ...suppliers.map((s) => DropdownMenuItem(value: s, child: Text(s))),
                           ],
-                          onChanged: (v) => setState(() => _supplier = v ?? ''),
+                          onChanged: (v) => setState(() {
+                            _supplier = v ?? '';
+                            if (widget.existing == null && _supplier.isNotEmpty && _productCtrl.text.trim().isEmpty) {
+                              _category = state.supplierPrimaryCategory(_supplier);
+                              if (!CategorySpecs.usesMm(_category)) _mmCtrl.clear();
+                              if (!CategorySpecs.usesMtr(_category)) _mtrCtrl.clear();
+                            }
+                          }),
                         ),
                       ),
                       SizedBox(
@@ -230,8 +242,10 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
                     children: [
                       SizedBox(width: 340, child: AppTextField(label: AppStrings.colProduct, controller: _productCtrl, prefs: prefs)),
                       SizedBox(width: 220, child: AppTextField(label: 'Type / Color', controller: _itemTypeCtrl, prefs: prefs)),
-                      SizedBox(width: 120, child: AppTextField(label: 'MM', controller: _mmCtrl, prefs: prefs, keyboardType: const TextInputType.numberWithOptions(decimal: true))),
-                      SizedBox(width: 120, child: AppTextField(label: 'Meter', controller: _mtrCtrl, prefs: prefs, keyboardType: const TextInputType.numberWithOptions(decimal: true))),
+                      if (CategorySpecs.usesMm(_category))
+                        SizedBox(width: 120, child: AppTextField(label: 'MM', controller: _mmCtrl, prefs: prefs, keyboardType: const TextInputType.numberWithOptions(decimal: true))),
+                      if (CategorySpecs.usesMtr(_category))
+                        SizedBox(width: 120, child: AppTextField(label: 'Meter', controller: _mtrCtrl, prefs: prefs, keyboardType: const TextInputType.numberWithOptions(decimal: true))),
                     ],
                   ),
                   const SizedBox(height: 16),

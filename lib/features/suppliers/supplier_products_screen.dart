@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/export/material_pdf_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/category_specs.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/app_stat_chip.dart';
@@ -37,6 +38,8 @@ class SupplierProductsScreen extends StatelessWidget {
     final supItems = state.items
         .where((m) => m.supplierName.trim().toLowerCase() == currentSup.name.trim().toLowerCase())
         .toList();
+    final showMm = products.any((sp) => CategorySpecs.usesMm(sp.category) || sp.mm > 0);
+    final showMtr = products.any((sp) => CategorySpecs.usesMtr(sp.category) || sp.mtr > 0);
 
     return Scaffold(
       backgroundColor: AppTheme.scaffoldBg(context, prefs),
@@ -119,15 +122,15 @@ class SupplierProductsScreen extends StatelessWidget {
                 child: ExcelGridTable(
                   prefs: prefs,
                   emptyMessage: 'No products added for ${currentSup.name} yet. Click "Add Products" above.',
-                  columns: const [
-                    ExcelColumn(label: '#', flex: 5, align: TextAlign.center),
-                    ExcelColumn(label: AppStrings.colCategory, flex: 14),
-                    ExcelColumn(label: AppStrings.colProduct, flex: 28),
-                    ExcelColumn(label: 'Unit', flex: 10),
-                    ExcelColumn(label: 'MM', flex: 10, align: TextAlign.right),
-                    ExcelColumn(label: 'Mtr', flex: 10, align: TextAlign.right),
-                    ExcelColumn(label: 'Fixed Rate', flex: 13, align: TextAlign.right),
-                    ExcelColumn(label: AppStrings.colAction, flex: 8, align: TextAlign.center),
+                  columns: [
+                    const ExcelColumn(label: '#', flex: 5, align: TextAlign.center),
+                    const ExcelColumn(label: AppStrings.colCategory, flex: 14),
+                    const ExcelColumn(label: AppStrings.colProduct, flex: 28),
+                    const ExcelColumn(label: 'Unit', flex: 10),
+                    if (showMm) const ExcelColumn(label: 'MM', flex: 10, align: TextAlign.right),
+                    if (showMtr) const ExcelColumn(label: 'Mtr', flex: 10, align: TextAlign.right),
+                    const ExcelColumn(label: 'Fixed Rate', flex: 13, align: TextAlign.right),
+                    const ExcelColumn(label: AppStrings.colAction, flex: 8, align: TextAlign.center),
                   ],
                   rows: [
                     for (int idx = 0; idx < products.length; idx++)
@@ -138,8 +141,8 @@ class SupplierProductsScreen extends StatelessWidget {
                       Text(sp.category, style: TextStyle(color: accent, fontWeight: FontWeight.w600)),
                       Text(sp.productName, style: const TextStyle(fontWeight: FontWeight.bold)),
                       Text(sp.unit),
-                      Text(sp.mm > 0 ? '${sp.mm}' : '-'),
-                      Text(sp.mtr > 0 ? '${sp.mtr}' : '-'),
+                      if (showMm) Text(CategorySpecs.usesMm(sp.category) && sp.mm > 0 ? '${sp.mm}' : '-'),
+                      if (showMtr) Text(CategorySpecs.usesMtr(sp.category) && sp.mtr > 0 ? '${sp.mtr}' : '-'),
                       Text('$cur${sp.rate.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
                       Wrap(
                         spacing: 2,

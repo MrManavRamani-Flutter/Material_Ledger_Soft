@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/category_specs.dart';
 import '../../core/utils/date_parse_utils.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_dropdown.dart';
@@ -96,7 +97,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
       _supplier = state.activeSuppliers.firstOrNull?.name ?? '';
       _challanCtrl = TextEditingController();
       _paidCtrl = TextEditingController(text: '0');
-      _rows.add(_ChallanItemDraft(category: AppStrings.catSequence));
+      _rows.add(_ChallanItemDraft(category: state.supplierPrimaryCategory(_supplier)));
     }
   }
 
@@ -168,8 +169,8 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
           category: r.category,
           productName: r.productCtrl.text.trim(),
           itemType: r.typeCtrl.text.trim(),
-          mm: double.tryParse(r.mmCtrl.text.trim()) ?? 0.0,
-          mtr: double.tryParse(r.mtrCtrl.text.trim()) ?? 0.0,
+          mm: CategorySpecs.usesMm(r.category) ? (double.tryParse(r.mmCtrl.text.trim()) ?? 0.0) : 0.0,
+          mtr: CategorySpecs.usesMtr(r.category) ? (double.tryParse(r.mtrCtrl.text.trim()) ?? 0.0) : 0.0,
           qty: r.qty,
           rate: r.rate,
           amount: amt,
@@ -363,7 +364,19 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                         const DropdownMenuItem(value: '', child: Text('Direct / No Supplier')),
                         ...suppliers.map((s) => DropdownMenuItem(value: s, child: Text(s))),
                       ],
-                      onChanged: (v) => setState(() => _supplier = v ?? ''),
+                      onChanged: (v) => setState(() {
+                        _supplier = v ?? '';
+                        if (_supplier.isNotEmpty) {
+                          final cat = state.supplierPrimaryCategory(_supplier);
+                          for (final r in _rows) {
+                            if (r.productCtrl.text.trim().isEmpty) {
+                              r.category = cat;
+                              if (!CategorySpecs.usesMm(cat)) r.mmCtrl.clear();
+                              if (!CategorySpecs.usesMtr(cat)) r.mtrCtrl.clear();
+                            }
+                          }
+                        }
+                      }),
                     ),
                   ),
                   SizedBox(
@@ -402,7 +415,11 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                           Text('Challan Items (${_rows.length})', style: TextStyle(fontSize: AppTheme.scaled(13.5, prefs, context), fontWeight: FontWeight.w800)),
                           const Spacer(),
                           ElevatedButton.icon(
-                            onPressed: () => setState(() => _rows.add(_ChallanItemDraft(category: _rows.lastOrNull?.category ?? AppStrings.catSequence))),
+                            onPressed: () => setState(() => _rows.add(_ChallanItemDraft(
+                                  category: _supplier.isNotEmpty
+                                      ? state.supplierPrimaryCategory(_supplier)
+                                      : (_rows.lastOrNull?.category ?? AppStrings.catSequence),
+                                ))),
                             icon: const Icon(Icons.add_rounded, size: 16),
                             label: const Text('Add Item Row'),
                           ),
@@ -416,18 +433,20 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                         color: AppTheme.surfaceSubtle(context, prefs),
                         border: Border.symmetric(horizontal: BorderSide(color: AppTheme.border(context, prefs))),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
-                          SizedBox(width: 28, child: Text('#', style: TextStyle(fontWeight: FontWeight.bold))),
-                          Expanded(flex: 12, child: Text('Category', style: TextStyle(fontWeight: FontWeight.bold))),
-                          Expanded(flex: 24, child: Text('Product (Supplier Linked)', style: TextStyle(fontWeight: FontWeight.bold))),
-                          Expanded(flex: 11, child: Text('Type / Color', style: TextStyle(fontWeight: FontWeight.bold))),
-                          Expanded(flex: 7, child: Text('MM', style: TextStyle(fontWeight: FontWeight.bold))),
-                          Expanded(flex: 7, child: Text('Mtr', style: TextStyle(fontWeight: FontWeight.bold))),
-                          Expanded(flex: 8, child: Text('Qty', style: TextStyle(fontWeight: FontWeight.bold))),
-                          Expanded(flex: 12, child: Text('Rate', style: TextStyle(fontWeight: FontWeight.bold))),
-                          Expanded(flex: 10, child: Text('Amount', style: TextStyle(fontWeight: FontWeight.bold))),
-                          SizedBox(width: 40, child: Text('Del', style: TextStyle(fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
+                          const SizedBox(width: 28, child: Text('#', style: TextStyle(fontWeight: FontWeight.bold))),
+                          const Expanded(flex: 12, child: Text('Category', style: TextStyle(fontWeight: FontWeight.bold))),
+                          const Expanded(flex: 24, child: Text('Product (Supplier Linked)', style: TextStyle(fontWeight: FontWeight.bold))),
+                          const Expanded(flex: 11, child: Text('Type / Color', style: TextStyle(fontWeight: FontWeight.bold))),
+                          if (_rows.any((r) => CategorySpecs.usesMm(r.category)))
+                            const Expanded(flex: 7, child: Text('MM', style: TextStyle(fontWeight: FontWeight.bold))),
+                          if (_rows.any((r) => CategorySpecs.usesMtr(r.category)))
+                            const Expanded(flex: 7, child: Text('Mtr', style: TextStyle(fontWeight: FontWeight.bold))),
+                          const Expanded(flex: 8, child: Text('Qty', style: TextStyle(fontWeight: FontWeight.bold))),
+                          const Expanded(flex: 12, child: Text('Rate', style: TextStyle(fontWeight: FontWeight.bold))),
+                          const Expanded(flex: 10, child: Text('Amount', style: TextStyle(fontWeight: FontWeight.bold))),
+                          const SizedBox(width: 40, child: Text('Del', style: TextStyle(fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
                         ],
                       ),
                     ),
@@ -439,6 +458,8 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                         separatorBuilder: (_, __) => const SizedBox(height: 8),
                         itemBuilder: (_, idx) {
                           final r = _rows[idx];
+                          final showMmCol = _rows.any((x) => CategorySpecs.usesMm(x.category));
+                          final showMtrCol = _rows.any((x) => CategorySpecs.usesMtr(x.category));
                           return Container(
                             padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
                             decoration: BoxDecoration(
@@ -466,7 +487,11 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                                         DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
                                         DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
                                       ],
-                                      onChanged: (v) => setState(() => r.category = v ?? r.category),
+                                      onChanged: (v) => setState(() {
+                                        r.category = v ?? r.category;
+                                        if (!CategorySpecs.usesMm(r.category)) r.mmCtrl.clear();
+                                        if (!CategorySpecs.usesMtr(r.category)) r.mtrCtrl.clear();
+                                      }),
                                     ),
                                   ),
                                 ),
@@ -499,8 +524,20 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                                   ),
                                 ),
                                 Expanded(flex: 11, child: _cellField(r.typeCtrl, 'Type')),
-                                Expanded(flex: 7, child: _cellField(r.mmCtrl, 'mm', onChanged: (_) => setState(() {}))),
-                                Expanded(flex: 7, child: _cellField(r.mtrCtrl, 'mtr', onChanged: (_) => setState(() {}))),
+                                if (showMmCol)
+                                  Expanded(
+                                    flex: 7,
+                                    child: CategorySpecs.usesMm(r.category)
+                                        ? _cellField(r.mmCtrl, 'mm', onChanged: (_) => setState(() {}))
+                                        : Center(child: Text('-', style: TextStyle(color: AppTheme.textSecondary(context, prefs)))),
+                                  ),
+                                if (showMtrCol)
+                                  Expanded(
+                                    flex: 7,
+                                    child: CategorySpecs.usesMtr(r.category)
+                                        ? _cellField(r.mtrCtrl, 'mtr', onChanged: (_) => setState(() {}))
+                                        : Center(child: Text('-', style: TextStyle(color: AppTheme.textSecondary(context, prefs)))),
+                                  ),
                                 Expanded(flex: 8, child: _cellField(r.qtyCtrl, 'Qty', onChanged: (_) => setState(() {}))),
                                 Expanded(
                                   flex: 12,
