@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_strings.dart';
@@ -14,6 +13,7 @@ import '../../core/widgets/app_status_badge.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../models/app_preferences.dart';
 import '../../providers/material_state.dart';
+import 'shortcut_settings_panel.dart';
 
 /// Full-width responsive Theme Studio, Font Size, UI Density & Business/PDF Settings screen.
 class SettingsScreen extends StatefulWidget {
@@ -102,7 +102,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
 
     return AppShortcutScope(
-      bindings: AppShortcuts.mod(LogicalKeyboardKey.keyS, () => _saveSettings(state, prefs)),
+      bindings: AppShortcuts.action(prefs, ShortcutAction.save, () => _saveSettings(state, prefs)),
       child: Column(
         children: [
         AppPageHeader(
@@ -329,12 +329,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
               return SingleChildScrollView(
                 padding: const EdgeInsets.all(18),
-                child: narrow
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [leftPanel, const SizedBox(height: 16), rightPanel],
-                      )
-                    : Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (narrow) ...[
+                      leftPanel,
+                      const SizedBox(height: 16),
+                      rightPanel,
+                    ] else
+                      Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(child: leftPanel),
@@ -342,6 +345,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           Expanded(child: rightPanel),
                         ],
                       ),
+                    const SizedBox(height: 16),
+                    const ShortcutSettingsPanel(),
+                  ],
+                ),
               );
             },
           ),

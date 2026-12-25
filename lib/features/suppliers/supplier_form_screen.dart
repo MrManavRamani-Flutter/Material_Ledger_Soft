@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_strings.dart';
@@ -177,7 +176,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
 
     return AppShortcutScope(
       bindings: AppShortcuts.merge([
-        AppShortcuts.mod(LogicalKeyboardKey.keyS, () {
+        AppShortcuts.action(prefs, ShortcutAction.save, () {
           if (!_saving) {
             if (_isEdit) {
               _saveEdit(state);
@@ -186,9 +185,9 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
             }
           }
         }),
-        if (!_isEdit) AppShortcuts.mod(LogicalKeyboardKey.keyN, addRow),
-        if (!_isEdit) AppShortcuts.mod(LogicalKeyboardKey.enter, addRow),
-        {const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.maybePop(context, false)},
+        if (!_isEdit) AppShortcuts.action(prefs, ShortcutAction.newItem, addRow),
+        if (!_isEdit) AppShortcuts.action(prefs, ShortcutAction.addRow, addRow),
+        AppShortcuts.action(prefs, ShortcutAction.back, () => Navigator.maybePop(context, false)),
       ]),
       child: Scaffold(
       backgroundColor: AppTheme.scaffoldBg(context, prefs),

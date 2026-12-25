@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_strings.dart';
@@ -10,6 +9,7 @@ import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_dropdown.dart';
 import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
+import '../../core/widgets/category_segmented_selector.dart';
 import '../../models/material_product.dart';
 import '../../models/supplier_product.dart';
 import '../../providers/material_state.dart';
@@ -197,12 +197,12 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
 
     return AppShortcutScope(
       bindings: AppShortcuts.merge([
-        AppShortcuts.mod(LogicalKeyboardKey.keyS, () {
+        AppShortcuts.action(prefs, ShortcutAction.save, () {
           if (!_saving) _saveAll(state);
         }),
-        if (!_isEdit) AppShortcuts.mod(LogicalKeyboardKey.keyN, addRowAndFocus),
-        if (!_isEdit) AppShortcuts.mod(LogicalKeyboardKey.enter, addRowAndFocus),
-        {const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.maybePop(context, false)},
+        if (!_isEdit) AppShortcuts.action(prefs, ShortcutAction.newItem, addRowAndFocus),
+        if (!_isEdit) AppShortcuts.action(prefs, ShortcutAction.addRow, addRowAndFocus),
+        AppShortcuts.action(prefs, ShortcutAction.back, () => Navigator.maybePop(context, false)),
       ]),
       child: Scaffold(
       backgroundColor: AppTheme.scaffoldBg(context, prefs),
@@ -320,14 +320,9 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
                         ),
                       ),
                       const SizedBox(width: 10),
-                      SegmentedButton<String>(
-                        segments: const [
-                          ButtonSegment(value: AppStrings.catSequence, label: Text(AppStrings.catSequence)),
-                          ButtonSegment(value: AppStrings.catBeads, label: Text(AppStrings.catBeads)),
-                          ButtonSegment(value: AppStrings.catThread, label: Text(AppStrings.catThread)),
-                        ],
-                        selected: {_category},
-                        onSelectionChanged: (sel) => setState(() => _setCategory(sel.first)),
+                      CategorySegmentedSelector(
+                        value: _category,
+                        onChanged: (cat) => setState(() => _setCategory(cat)),
                       ),
                     ],
                   ),

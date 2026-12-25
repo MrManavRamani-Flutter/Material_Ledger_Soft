@@ -24,6 +24,7 @@ class AppPreferences {
   final String uiDensity; // 'compact', 'standard', 'comfortable'
   final double borderRadius;
   final String pdfFooterNote;
+  final String shortcutBindingsJson;
 
   const AppPreferences({
     this.companyName = 'Material Ledger',
@@ -37,6 +38,7 @@ class AppPreferences {
     this.uiDensity = 'standard',
     this.borderRadius = 8.0,
     this.pdfFooterNote = 'System Generated Material & Challan Statement',
+    this.shortcutBindingsJson = '',
   });
 
   bool get isDark => themeMode != 'warm_light' && themeMode != 'soft_light';
@@ -53,6 +55,7 @@ class AppPreferences {
     String? uiDensity,
     double? borderRadius,
     String? pdfFooterNote,
+    String? shortcutBindingsJson,
   }) {
     return AppPreferences(
       companyName: companyName ?? this.companyName,
@@ -66,6 +69,7 @@ class AppPreferences {
       uiDensity: uiDensity ?? this.uiDensity,
       borderRadius: borderRadius ?? this.borderRadius,
       pdfFooterNote: pdfFooterNote ?? this.pdfFooterNote,
+      shortcutBindingsJson: shortcutBindingsJson ?? this.shortcutBindingsJson,
     );
   }
 
@@ -83,6 +87,7 @@ class AppPreferences {
       SettingsCols.uiDensity: uiDensity,
       SettingsCols.borderRadius: borderRadius,
       SettingsCols.pdfFooterNote: pdfFooterNote,
+      SettingsCols.shortcutBindings: shortcutBindingsJson,
     };
   }
 
@@ -115,6 +120,7 @@ class AppPreferences {
       uiDensity: safeDensity,
       borderRadius: ((map[SettingsCols.borderRadius] as num?)?.toDouble() ?? def.borderRadius).clamp(4.0, 18.0),
       pdfFooterNote: (map[SettingsCols.pdfFooterNote] ?? def.pdfFooterNote).toString(),
+      shortcutBindingsJson: (map[SettingsCols.shortcutBindings] ?? '').toString(),
     );
   }
 }

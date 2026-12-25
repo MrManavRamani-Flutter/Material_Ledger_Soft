@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -45,20 +44,23 @@ class SupplierProductsScreen extends StatelessWidget {
 
     return AppShortcutScope(
       bindings: AppShortcuts.merge([
-        AppShortcuts.mod(
-          LogicalKeyboardKey.keyN,
+        AppShortcuts.action(
+          prefs,
+          ShortcutAction.newItem,
           () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => SupplierProductBatchScreen(lockedSupplier: currentSup.name)),
           ),
         ),
-        AppShortcuts.mod(
-          LogicalKeyboardKey.keyE,
+        AppShortcuts.action(
+          prefs,
+          ShortcutAction.exportOrEdit,
           () => Navigator.push(context, MaterialPageRoute(builder: (_) => SupplierFormScreen(existing: currentSup))),
         ),
         if (supItems.isNotEmpty)
-          AppShortcuts.mod(
-            LogicalKeyboardKey.keyP,
+          AppShortcuts.action(
+            prefs,
+            ShortcutAction.pdfPreview,
             () => MaterialPdfService.openPreviewDialog(
               context,
               title: 'Supplier Statement: ${currentSup.name}',
@@ -67,7 +69,7 @@ class SupplierProductsScreen extends StatelessWidget {
               prefs: prefs,
             ),
           ),
-        {const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.maybePop(context)},
+        AppShortcuts.action(prefs, ShortcutAction.back, () => Navigator.maybePop(context)),
       ]),
       child: Scaffold(
       backgroundColor: AppTheme.scaffoldBg(context, prefs),

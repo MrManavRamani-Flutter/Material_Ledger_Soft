@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -89,15 +88,17 @@ class _ChallanDetailsScreenState extends State<ChallanDetailsScreen> {
 
     return AppShortcutScope(
       bindings: AppShortcuts.merge([
-        AppShortcuts.mod(LogicalKeyboardKey.keyS, () => _updatePayment(state, total, cur)),
+        AppShortcuts.action(prefs, ShortcutAction.save, () => _updatePayment(state, total, cur)),
         if (summary != null)
-          AppShortcuts.mod(
-            LogicalKeyboardKey.keyE,
+          AppShortcuts.action(
+            prefs,
+            ShortcutAction.exportOrEdit,
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChallanFormScreen(existing: summary))),
           ),
         if (items.isNotEmpty)
-          AppShortcuts.mod(
-            LogicalKeyboardKey.keyP,
+          AppShortcuts.action(
+            prefs,
+            ShortcutAction.pdfPreview,
             () => MaterialPdfService.openPreviewDialog(
               context,
               title: 'Challan Invoice #${widget.challanNo}',
@@ -106,7 +107,7 @@ class _ChallanDetailsScreenState extends State<ChallanDetailsScreen> {
               prefs: prefs,
             ),
           ),
-        {const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.maybePop(context)},
+        AppShortcuts.action(prefs, ShortcutAction.back, () => Navigator.maybePop(context)),
       ]),
       child: Scaffold(
       backgroundColor: AppTheme.scaffoldBg(context, prefs),

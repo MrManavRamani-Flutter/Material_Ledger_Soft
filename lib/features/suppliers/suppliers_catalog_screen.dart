@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -12,6 +11,7 @@ import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_page_header.dart';
 import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
+import '../../core/widgets/category_segmented_selector.dart';
 import '../../core/widgets/excel_grid_table.dart';
 import '../../providers/material_state.dart';
 import 'supplier_form_screen.dart';
@@ -48,8 +48,8 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
 
     return AppShortcutScope(
       bindings: AppShortcuts.merge([
-        AppShortcuts.mod(LogicalKeyboardKey.keyF, () => _searchFocus.requestFocus()),
-        AppShortcuts.mod(LogicalKeyboardKey.keyN, () {
+        AppShortcuts.action(prefs, ShortcutAction.search, () => _searchFocus.requestFocus()),
+        AppShortcuts.action(prefs, ShortcutAction.newItem, () {
           if (_tab == 0) {
             Navigator.push(context, MaterialPageRoute(builder: (_) => const SupplierFormScreen()));
           } else {
@@ -114,15 +114,10 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
                 onSelectionChanged: (v) => setState(() => _tab = v.first),
               ),
               if (_tab == 1)
-                SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: AppStrings.catAll, label: Text('All')),
-                    ButtonSegment(value: AppStrings.catSequence, label: Text('Sequence')),
-                    ButtonSegment(value: AppStrings.catBeads, label: Text('Beads')),
-                    ButtonSegment(value: AppStrings.catThread, label: Text('Thread')),
-                  ],
-                  selected: {_productCategoryFilter},
-                  onSelectionChanged: (v) => setState(() => _productCategoryFilter = v.first),
+                CategorySegmentedSelector(
+                  value: _productCategoryFilter,
+                  includeAll: true,
+                  onChanged: (cat) => setState(() => _productCategoryFilter = cat),
                 ),
             ],
           ),
@@ -159,14 +154,15 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
       emptyMessage: 'No suppliers added yet.',
       columns: const [
         ExcelColumn(label: '#', flex: 4, align: TextAlign.center),
-        ExcelColumn(label: AppStrings.colSupplier, flex: 21),
-        ExcelColumn(label: 'Products', flex: 9, align: TextAlign.center),
-        ExcelColumn(label: 'City', flex: 11),
-        ExcelColumn(label: 'Phone', flex: 13),
-        ExcelColumn(label: 'GSTIN', flex: 13),
-        ExcelColumn(label: AppStrings.colPaid, flex: 10, align: TextAlign.right),
-        ExcelColumn(label: AppStrings.colDue, flex: 10, align: TextAlign.right),
-        ExcelColumn(label: AppStrings.colAction, flex: 11, align: TextAlign.center),
+        ExcelColumn(label: AppStrings.colSupplier, flex: 20),
+        ExcelColumn(label: AppStrings.colCategory, flex: 9, align: TextAlign.center),
+        ExcelColumn(label: 'Products', flex: 8, align: TextAlign.center),
+        ExcelColumn(label: 'City', flex: 10),
+        ExcelColumn(label: 'Phone', flex: 12),
+        ExcelColumn(label: 'GSTIN', flex: 12),
+        ExcelColumn(label: AppStrings.colPaid, flex: 9, align: TextAlign.right),
+        ExcelColumn(label: AppStrings.colDue, flex: 9, align: TextAlign.right),
+        ExcelColumn(label: AppStrings.colAction, flex: 10, align: TextAlign.center),
       ],
       rows: [
         for (int idx = 0; idx < list.length; idx++)
@@ -176,12 +172,14 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
             final due = state.supplierPending(s.name);
             final prodCount = state.supplierProducts.where((sp) => sp.supplierName.toLowerCase() == s.name.toLowerCase()).length;
             final supItems = state.items.where((m) => m.supplierName.toLowerCase() == s.name.toLowerCase()).toList();
+            final supCat = state.supplierPrimaryCategory(s.name);
             return [
               Text('${idx + 1}', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textSecondary(context, prefs))),
           InkWell(
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SupplierProductsScreen(supplier: s))),
             child: Text(s.name, style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
           ),
+          Text(supCat, style: TextStyle(fontWeight: FontWeight.w600, fontSize: AppTheme.scaled(11.5, prefs, context))),
           InkWell(
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SupplierProductsScreen(supplier: s))),
             child: Container(

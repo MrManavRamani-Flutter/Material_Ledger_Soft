@@ -90,14 +90,14 @@ class _MainShellState extends State<_MainShell> {
 
     return AppShortcutScope(
       bindings: AppShortcuts.merge([
-        AppShortcuts.mod(LogicalKeyboardKey.digit1, () => setState(() => _index = 0)),
-        AppShortcuts.mod(LogicalKeyboardKey.digit2, () => setState(() => _index = 1)),
-        AppShortcuts.mod(LogicalKeyboardKey.digit3, () => setState(() => _index = 2)),
-        AppShortcuts.mod(LogicalKeyboardKey.digit4, () => setState(() => _index = 3)),
-        AppShortcuts.mod(LogicalKeyboardKey.digit5, () => setState(() => _index = 4)),
-        AppShortcuts.mod(LogicalKeyboardKey.digit6, () => setState(() => _index = 5)),
+        AppShortcuts.action(prefs, ShortcutAction.navChallans, () => setState(() => _index = 0)),
+        AppShortcuts.action(prefs, ShortcutAction.navAddChallan, () => setState(() => _index = 1)),
+        AppShortcuts.action(prefs, ShortcutAction.navSuppliers, () => setState(() => _index = 2)),
+        AppShortcuts.action(prefs, ShortcutAction.navReports, () => setState(() => _index = 3)),
+        AppShortcuts.action(prefs, ShortcutAction.navBackup, () => setState(() => _index = 4)),
+        AppShortcuts.action(prefs, ShortcutAction.navSettings, () => setState(() => _index = 5)),
+        AppShortcuts.action(prefs, ShortcutAction.showHelp, () => AppShortcuts.showHelpDialog(context, prefs)),
         AppShortcuts.mod(LogicalKeyboardKey.slash, () => AppShortcuts.showHelpDialog(context, prefs)),
-        {const SingleActivator(LogicalKeyboardKey.f1): () => AppShortcuts.showHelpDialog(context, prefs)},
       ]),
       child: Scaffold(
         body: Row(
@@ -130,7 +130,7 @@ class _MainShellState extends State<_MainShell> {
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: IconButton(
-                      tooltip: 'Keyboard Shortcuts (F1 / Ctrl+/)',
+                      tooltip: 'Keyboard Shortcuts (${AppShortcuts.label(prefs, ShortcutAction.showHelp)})',
                       icon: const Icon(Icons.keyboard_rounded, size: 20),
                       onPressed: () => AppShortcuts.showHelpDialog(context, prefs),
                     ),
@@ -139,12 +139,12 @@ class _MainShellState extends State<_MainShell> {
               ),
               selectedIconTheme: IconThemeData(color: accent),
               destinations: [
-                navItem(Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Challans & Ledger (Ctrl+1)'),
-                navItem(Icons.add_box_outlined, Icons.add_box_rounded, 'Add Challan (Ctrl+2)'),
-                navItem(Icons.storefront_outlined, Icons.storefront_rounded, '${AppStrings.navSuppliers} (Ctrl+3)'),
-                navItem(Icons.picture_as_pdf_outlined, Icons.picture_as_pdf_rounded, '${AppStrings.navPdfReports} (Ctrl+4)'),
-                navItem(Icons.backup_outlined, Icons.backup_rounded, '${AppStrings.navBackup} (Ctrl+5)'),
-                navItem(Icons.palette_outlined, Icons.palette_rounded, '${AppStrings.navSettings} (Ctrl+6)'),
+                navItem(Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Challans & Ledger (${AppShortcuts.label(prefs, ShortcutAction.navChallans)})'),
+                navItem(Icons.add_box_outlined, Icons.add_box_rounded, 'Add Challan (${AppShortcuts.label(prefs, ShortcutAction.navAddChallan)})'),
+                navItem(Icons.storefront_outlined, Icons.storefront_rounded, '${AppStrings.navSuppliers} (${AppShortcuts.label(prefs, ShortcutAction.navSuppliers)})'),
+                navItem(Icons.picture_as_pdf_outlined, Icons.picture_as_pdf_rounded, '${AppStrings.navPdfReports} (${AppShortcuts.label(prefs, ShortcutAction.navReports)})'),
+                navItem(Icons.backup_outlined, Icons.backup_rounded, '${AppStrings.navBackup} (${AppShortcuts.label(prefs, ShortcutAction.navBackup)})'),
+                navItem(Icons.palette_outlined, Icons.palette_rounded, '${AppStrings.navSettings} (${AppShortcuts.label(prefs, ShortcutAction.navSettings)})'),
               ],
             ),
             VerticalDivider(width: 1, color: AppTheme.border(context, prefs)),

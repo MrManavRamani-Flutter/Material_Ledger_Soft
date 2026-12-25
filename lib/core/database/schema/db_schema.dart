@@ -87,6 +87,7 @@ abstract final class SettingsCols {
   static const String uiDensity = 'ui_density';
   static const String borderRadius = 'border_radius';
   static const String pdfFooterNote = 'pdf_footer_note';
+  static const String shortcutBindings = 'shortcut_bindings';
 }
 
 abstract final class TrashCols {

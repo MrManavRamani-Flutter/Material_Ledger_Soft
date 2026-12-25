@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
@@ -125,10 +124,10 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
 
     return AppShortcutScope(
       bindings: AppShortcuts.merge([
-        AppShortcuts.mod(LogicalKeyboardKey.keyS, () {
+        AppShortcuts.action(prefs, ShortcutAction.save, () {
           if (!_busy) _export(state);
         }),
-        AppShortcuts.mod(LogicalKeyboardKey.keyO, () {
+        AppShortcuts.action(prefs, ShortcutAction.openFile, () {
           if (!_busy) _pickFile(state);
         }),
       ]),

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_strings.dart';
@@ -146,10 +145,10 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
 
     return AppShortcutScope(
       bindings: AppShortcuts.merge([
-        AppShortcuts.mod(LogicalKeyboardKey.keyS, () {
+        AppShortcuts.action(prefs, ShortcutAction.save, () {
           if (!_saving) _save(state);
         }),
-        {const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.maybePop(context, false)},
+        AppShortcuts.action(prefs, ShortcutAction.back, () => Navigator.maybePop(context, false)),
       ]),
       child: Scaffold(
       backgroundColor: AppTheme.scaffoldBg(context, prefs),

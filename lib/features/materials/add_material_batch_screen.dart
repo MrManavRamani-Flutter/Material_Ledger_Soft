@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_strings.dart';
@@ -11,6 +10,7 @@ import '../../core/widgets/app_dropdown.dart';
 import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/app_text_field.dart';
+import '../../core/widgets/category_segmented_selector.dart';
 import '../../models/material_entry.dart';
 import '../../providers/material_state.dart';
 
@@ -175,12 +175,12 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
 
     return AppShortcutScope(
       bindings: AppShortcuts.merge([
-        AppShortcuts.mod(LogicalKeyboardKey.keyS, () {
+        AppShortcuts.action(prefs, ShortcutAction.save, () {
           if (!_saving) _saveAll(state);
         }),
-        AppShortcuts.mod(LogicalKeyboardKey.keyN, addRow),
-        AppShortcuts.mod(LogicalKeyboardKey.enter, addRow),
-        {const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.maybePop(context, false)},
+        AppShortcuts.action(prefs, ShortcutAction.newItem, addRow),
+        AppShortcuts.action(prefs, ShortcutAction.addRow, addRow),
+        AppShortcuts.action(prefs, ShortcutAction.back, () => Navigator.maybePop(context, false)),
       ]),
       child: Scaffold(
       backgroundColor: AppTheme.scaffoldBg(context, prefs),
@@ -238,15 +238,10 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: AppStrings.catSequence, label: Text(AppStrings.catSequence)),
-                    ButtonSegment(value: AppStrings.catBeads, label: Text(AppStrings.catBeads)),
-                    ButtonSegment(value: AppStrings.catThread, label: Text(AppStrings.catThread)),
-                  ],
-                  selected: {_category},
-                  onSelectionChanged: (sel) => setState(() {
-                    _category = sel.first;
+                CategorySegmentedSelector(
+                  value: _category,
+                  onChanged: (cat) => setState(() {
+                    _category = cat;
                     for (final r in _rows) {
                       if (!CategorySpecs.usesMm(_category)) r.mmCtrl.clear();
                       if (!CategorySpecs.usesMtr(_category)) r.mtrCtrl.clear();

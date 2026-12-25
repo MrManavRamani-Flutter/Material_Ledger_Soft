@@ -5,6 +5,7 @@ import 'package:material_ledger/core/database/app_database.dart';
 import 'package:material_ledger/core/database/backup_restore_service.dart';
 import 'package:material_ledger/core/export/material_pdf_service.dart';
 import 'package:material_ledger/core/utils/category_specs.dart';
+import 'package:material_ledger/core/widgets/app_shortcuts.dart';
 import 'package:material_ledger/models/app_preferences.dart';
 import 'package:material_ledger/models/material_entry.dart';
 import 'package:material_ledger/models/supplier_model.dart';
@@ -214,5 +215,25 @@ void main() {
     // Smart merge restore should not wipe existing suppliers
     await state.restoreBackupJson(jsonBackup, merge: true);
     expect(state.suppliers.any((s) => s.name == 'NEW THREAD VENDOR'), isTrue);
+  });
+
+  test('Custom keyboard shortcuts persist in AppPreferences, DB, and Backup/Restore', () async {
+    final state = LedgerState();
+    await state.initialize();
+
+    final customMap = Map<ShortcutAction, ShortcutBinding>.from(ShortcutBinding.defaults)
+      ..[ShortcutAction.save] = const ShortcutBinding(keyName: 'D', ctrl: true, shift: true);
+    final encoded = AppShortcuts.encodeMap(customMap);
+
+    await state.updatePreferences(state.prefs.copyWith(shortcutBindingsJson: encoded));
+    expect(AppShortcuts.label(state.prefs, ShortcutAction.save), 'Ctrl + Shift + D');
+
+    final backupJson = await state.backupService.exportBackupJson();
+    // Reset to default in DB, then restore from backup
+    await state.updatePreferences(state.prefs.copyWith(shortcutBindingsJson: ''));
+    expect(AppShortcuts.label(state.prefs, ShortcutAction.save), 'Ctrl + S');
+
+    await state.restoreBackupJson(backupJson, merge: false);
+    expect(AppShortcuts.label(state.prefs, ShortcutAction.save), 'Ctrl + Shift + D');
   });
 }

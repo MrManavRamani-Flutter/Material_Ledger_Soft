@@ -175,14 +175,16 @@ class _ChallansScreenState extends State<ChallansScreen> {
 
     return AppShortcutScope(
       bindings: AppShortcuts.merge([
-        AppShortcuts.mod(LogicalKeyboardKey.keyF, () => _searchFocus.requestFocus()),
-        AppShortcuts.mod(
-          LogicalKeyboardKey.keyN,
+        AppShortcuts.action(prefs, ShortcutAction.search, () => _searchFocus.requestFocus()),
+        AppShortcuts.action(
+          prefs,
+          ShortcutAction.newItem,
           () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChallanFormScreen())),
         ),
         if (allFilteredItems.isNotEmpty)
-          AppShortcuts.mod(
-            LogicalKeyboardKey.keyP,
+          AppShortcuts.action(
+            prefs,
+            ShortcutAction.pdfPreview,
             () => MaterialPdfService.openPreviewDialog(
               context,
               title: 'Challan Register Report',
@@ -191,7 +193,7 @@ class _ChallansScreenState extends State<ChallansScreen> {
               prefs: prefs,
             ),
           ),
-        if (list.isNotEmpty) AppShortcuts.mod(LogicalKeyboardKey.keyE, () => _exportExcel(list)),
+        if (list.isNotEmpty) AppShortcuts.action(prefs, ShortcutAction.exportOrEdit, () => _exportExcel(list)),
       ]),
       child: Column(
       children: [
