@@ -52,6 +52,7 @@ class AddMaterialBatchScreen extends StatefulWidget {
 class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
   DateTime _date = DateTime.now();
   String _supplier = '';
+  String _defaultCategory = AppStrings.catSequence;
   final _challanCtrl = TextEditingController();
   final _paidCtrl = TextEditingController(text: '0');
   final List<_BatchMaterialRow> _rows = [];
@@ -65,6 +66,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
     final cat = widget.initialCategory == AppStrings.catAll
         ? state.supplierPrimaryCategory(_supplier)
         : widget.initialCategory;
+    _defaultCategory = cat;
     _rows.add(_BatchMaterialRow(category: cat));
     _rows.add(_BatchMaterialRow(category: cat));
   }
@@ -208,16 +210,43 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                     onChanged: (v) => setState(() {
                       _supplier = v ?? '';
                       if (_supplier.isNotEmpty) {
-                        final cat = state.supplierPrimaryCategory(_supplier);
+                        _defaultCategory = state.supplierPrimaryCategory(_supplier);
                         for (final r in _rows) {
                           if (r.productCtrl.text.trim().isEmpty) {
-                            r.category = cat;
-                            if (!CategorySpecs.usesMm(cat)) r.mmCtrl.clear();
-                            if (!CategorySpecs.usesMtr(cat)) r.mtrCtrl.clear();
+                            r.category = _defaultCategory;
+                            if (!CategorySpecs.usesMm(_defaultCategory)) r.mmCtrl.clear();
+                            if (!CategorySpecs.usesMtr(_defaultCategory)) r.mtrCtrl.clear();
                           }
                         }
                       }
                     }),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: 155,
+                  child: AppDropdown<String>(
+                    label: 'Default Category',
+                    value: _defaultCategory,
+                    prefs: prefs,
+                    items: const [
+                      DropdownMenuItem(value: AppStrings.catSequence, child: Text(AppStrings.catSequence)),
+                      DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
+                      DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
+                    ],
+                    onChanged: (v) {
+                      if (v == null) return;
+                      setState(() {
+                        _defaultCategory = v;
+                        for (final r in _rows) {
+                          if (r.productCtrl.text.trim().isEmpty) {
+                            r.category = v;
+                            if (!CategorySpecs.usesMm(v)) r.mmCtrl.clear();
+                            if (!CategorySpecs.usesMtr(v)) r.mtrCtrl.clear();
+                          }
+                        }
+                      });
+                    },
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -226,11 +255,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                 Expanded(child: AppTextField(label: 'Challan Paid (₹)', controller: _paidCtrl, prefs: prefs, keyboardType: const TextInputType.numberWithOptions(decimal: true))),
                 const SizedBox(width: 12),
                 ElevatedButton.icon(
-                  onPressed: () => setState(() => _rows.add(_BatchMaterialRow(
-                        category: _supplier.isNotEmpty
-                            ? state.supplierPrimaryCategory(_supplier)
-                            : (_rows.lastOrNull?.category ?? AppStrings.catSequence),
-                      ))),
+                  onPressed: () => setState(() => _rows.add(_BatchMaterialRow(category: _defaultCategory))),
                   icon: const Icon(Icons.add_rounded, size: 16),
                   label: const Text('Add Row'),
                 ),

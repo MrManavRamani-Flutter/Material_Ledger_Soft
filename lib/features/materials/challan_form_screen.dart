@@ -18,6 +18,7 @@ import '../suppliers/supplier_product_batch_screen.dart';
 
 class _ChallanItemDraft {
   String category;
+  bool categoryOverridden = false;
   final productCtrl = TextEditingController();
   final typeCtrl = TextEditingController();
   final mmCtrl = TextEditingController();
@@ -71,6 +72,7 @@ class ChallanFormScreen extends StatefulWidget {
 class _ChallanFormScreenState extends State<ChallanFormScreen> {
   late DateTime _date;
   late String _supplier;
+  String _defaultCategory = AppStrings.catSequence;
   late final TextEditingController _challanCtrl;
   late final TextEditingController _paidCtrl;
   final List<_ChallanItemDraft> _rows = [];
@@ -95,9 +97,10 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
     } else {
       _date = DateTime.now();
       _supplier = state.activeSuppliers.firstOrNull?.name ?? '';
+      _defaultCategory = state.supplierPrimaryCategory(_supplier);
       _challanCtrl = TextEditingController();
       _paidCtrl = TextEditingController(text: '0');
-      _rows.add(_ChallanItemDraft(category: state.supplierPrimaryCategory(_supplier)));
+      _rows.add(_ChallanItemDraft(category: _defaultCategory));
     }
   }
 
@@ -367,16 +370,43 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                       onChanged: (v) => setState(() {
                         _supplier = v ?? '';
                         if (_supplier.isNotEmpty) {
-                          final cat = state.supplierPrimaryCategory(_supplier);
+                          _defaultCategory = state.supplierPrimaryCategory(_supplier);
                           for (final r in _rows) {
-                            if (r.productCtrl.text.trim().isEmpty) {
-                              r.category = cat;
-                              if (!CategorySpecs.usesMm(cat)) r.mmCtrl.clear();
-                              if (!CategorySpecs.usesMtr(cat)) r.mtrCtrl.clear();
+                            if (!r.categoryOverridden && r.productCtrl.text.trim().isEmpty) {
+                              r.category = _defaultCategory;
+                              if (!CategorySpecs.usesMm(_defaultCategory)) r.mmCtrl.clear();
+                              if (!CategorySpecs.usesMtr(_defaultCategory)) r.mtrCtrl.clear();
                             }
                           }
                         }
                       }),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 190,
+                    child: AppDropdown<String>(
+                      label: 'Default Category',
+                      value: _defaultCategory,
+                      prefs: prefs,
+                      items: const [
+                        DropdownMenuItem(value: AppStrings.catSequence, child: Text(AppStrings.catSequence)),
+                        DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
+                        DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
+                      ],
+                      onChanged: (v) {
+                        if (v == null) return;
+                        setState(() {
+                          _defaultCategory = v;
+                          for (final r in _rows) {
+                            if (r.productCtrl.text.trim().isEmpty) {
+                              r.categoryOverridden = false;
+                              r.category = v;
+                              if (!CategorySpecs.usesMm(v)) r.mmCtrl.clear();
+                              if (!CategorySpecs.usesMtr(v)) r.mtrCtrl.clear();
+                            }
+                          }
+                        });
+                      },
                     ),
                   ),
                   SizedBox(
@@ -415,11 +445,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                           Text('Challan Items (${_rows.length})', style: TextStyle(fontSize: AppTheme.scaled(13.5, prefs, context), fontWeight: FontWeight.w800)),
                           const Spacer(),
                           ElevatedButton.icon(
-                            onPressed: () => setState(() => _rows.add(_ChallanItemDraft(
-                                  category: _supplier.isNotEmpty
-                                      ? state.supplierPrimaryCategory(_supplier)
-                                      : (_rows.lastOrNull?.category ?? AppStrings.catSequence),
-                                ))),
+                            onPressed: () => setState(() => _rows.add(_ChallanItemDraft(category: _defaultCategory))),
                             icon: const Icon(Icons.add_rounded, size: 16),
                             label: const Text('Add Item Row'),
                           ),
@@ -478,6 +504,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(horizontal: 4),
                                     child: DropdownButtonFormField<String>(
+                                      key: ValueKey('ch_cat_${idx}_${r.category}'),
                                       initialValue: r.category,
                                       isExpanded: true,
                                       dropdownColor: AppTheme.cardBg(context, prefs),
@@ -489,6 +516,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                                       ],
                                       onChanged: (v) => setState(() {
                                         r.category = v ?? r.category;
+                                        r.categoryOverridden = true;
                                         if (!CategorySpecs.usesMm(r.category)) r.mmCtrl.clear();
                                         if (!CategorySpecs.usesMtr(r.category)) r.mtrCtrl.clear();
                                       }),

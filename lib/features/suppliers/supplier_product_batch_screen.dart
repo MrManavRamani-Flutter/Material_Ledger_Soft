@@ -15,6 +15,7 @@ class _SpRow {
   final int? existingId;
   final int? existingProductId;
   String category;
+  bool categoryOverridden = false;
   final nameCtrl = TextEditingController();
   final rateCtrl = TextEditingController();
   final unitCtrl = TextEditingController();
@@ -56,6 +57,7 @@ class SupplierProductBatchScreen extends StatefulWidget {
 
 class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen> {
   String _supplier = '';
+  String _defaultCategory = AppStrings.catSequence;
   final List<_SpRow> _rows = [];
   bool _saving = false;
 
@@ -70,11 +72,11 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
       _rows.add(_SpRow.fromExisting(widget.existingProduct!));
     } else {
       _supplier = widget.lockedSupplier ?? state.activeSuppliers.firstOrNull?.name ?? '';
-      final primaryCat = state.supplierPrimaryCategory(_supplier);
+      _defaultCategory = state.supplierPrimaryCategory(_supplier);
       _rows.addAll([
-        _SpRow(category: primaryCat),
-        _SpRow(category: primaryCat),
-        _SpRow(category: primaryCat),
+        _SpRow(category: _defaultCategory),
+        _SpRow(category: _defaultCategory),
+        _SpRow(category: _defaultCategory),
       ]);
     }
   }
@@ -85,6 +87,20 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
       r.dispose();
     }
     super.dispose();
+  }
+
+  void _applyDefaultCategoryToRows(String nextCat) {
+    _defaultCategory = nextCat;
+    for (final r in _rows) {
+      if (r.categoryOverridden) continue;
+      final oldDefault = CategorySpecs.defaultUnit(r.category);
+      r.category = nextCat;
+      if (r.unitCtrl.text.trim().isEmpty || r.unitCtrl.text.trim() == oldDefault) {
+        r.unitCtrl.text = CategorySpecs.defaultUnit(nextCat);
+      }
+      if (!CategorySpecs.usesMm(nextCat)) r.mmCtrl.clear();
+      if (!CategorySpecs.usesMtr(nextCat)) r.mtrCtrl.clear();
+    }
   }
 
   Future<void> _saveAll(LedgerState state) async {
@@ -198,7 +214,7 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
                     children: [
                       if (!_isEdit)
                         OutlinedButton.icon(
-                          onPressed: () => setState(() => _rows.add(_SpRow(category: state.supplierPrimaryCategory(_supplier)))),
+                          onPressed: () => setState(() => _rows.add(_SpRow(category: _defaultCategory))),
                           icon: const Icon(Icons.add_rounded, size: 16),
                           label: const Text('Add Row'),
                         ),
@@ -218,7 +234,7 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
               ),
             ),
             const SizedBox(height: 12),
-            // Supplier Selector
+            // Supplier & Default Category Selector
             if (!_isEdit)
               Container(
                 width: double.infinity,
@@ -228,26 +244,49 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
                   borderRadius: BorderRadius.circular(prefs.borderRadius),
                   border: Border.all(color: AppTheme.border(context, prefs)),
                 ),
-                child: SizedBox(
-                  width: 320,
-                  child: widget.lockedSupplier != null
-                      ? Text('Supplier: ${widget.lockedSupplier}', style: TextStyle(fontSize: AppTheme.scaled(14, prefs, context), fontWeight: FontWeight.w800, color: accent))
-                      : AppDropdown<String>(
-                          label: AppStrings.colSupplier,
-                          value: suppliers.contains(_supplier) ? _supplier : (suppliers.firstOrNull ?? ''),
-                          prefs: prefs,
-                          items: suppliers.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                          onChanged: (v) => setState(() {
-                            _supplier = v ?? _supplier;
-                            final cat = state.supplierPrimaryCategory(_supplier);
+                child: Wrap(
+                  spacing: 16,
+                  runSpacing: 12,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 320,
+                      child: widget.lockedSupplier != null
+                          ? Text('Supplier: ${widget.lockedSupplier}', style: TextStyle(fontSize: AppTheme.scaled(14, prefs, context), fontWeight: FontWeight.w800, color: accent))
+                          : AppDropdown<String>(
+                              label: AppStrings.colSupplier,
+                              value: suppliers.contains(_supplier) ? _supplier : (suppliers.firstOrNull ?? ''),
+                              prefs: prefs,
+                              items: suppliers.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                              onChanged: (v) => setState(() {
+                                _supplier = v ?? _supplier;
+                                _applyDefaultCategoryToRows(state.supplierPrimaryCategory(_supplier));
+                              }),
+                            ),
+                    ),
+                    SizedBox(
+                      width: 220,
+                      child: AppDropdown<String>(
+                        label: 'Default Category (All Rows)',
+                        value: _defaultCategory,
+                        prefs: prefs,
+                        items: const [
+                          DropdownMenuItem(value: AppStrings.catSequence, child: Text(AppStrings.catSequence)),
+                          DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
+                          DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
+                        ],
+                        onChanged: (v) {
+                          if (v == null) return;
+                          setState(() {
                             for (final r in _rows) {
-                              if (r.nameCtrl.text.trim().isEmpty) {
-                                r.category = cat;
-                                r.unitCtrl.text = CategorySpecs.defaultUnit(cat);
-                              }
+                              if (r.nameCtrl.text.trim().isEmpty) r.categoryOverridden = false;
                             }
-                          }),
-                        ),
+                            _applyDefaultCategoryToRows(v);
+                          });
+                        },
+                      ),
+                    ),
+                  ],
                 ),
               ),
             if (!_isEdit) const SizedBox(height: 12),
@@ -304,6 +343,7 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(horizontal: 4),
                                     child: DropdownButtonFormField<String>(
+                                      key: ValueKey('sp_cat_${idx}_${r.category}'),
                                       initialValue: r.category,
                                       isExpanded: true,
                                       dropdownColor: AppTheme.cardBg(context, prefs),
@@ -317,6 +357,7 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
                                         final nextCat = v ?? r.category;
                                         final oldDefault = CategorySpecs.defaultUnit(r.category);
                                         r.category = nextCat;
+                                        r.categoryOverridden = true;
                                         if (r.unitCtrl.text.trim().isEmpty || r.unitCtrl.text.trim() == oldDefault) {
                                           r.unitCtrl.text = CategorySpecs.defaultUnit(nextCat);
                                         }
