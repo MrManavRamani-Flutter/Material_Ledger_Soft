@@ -151,14 +151,13 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
     final prefs = state.prefs;
     final accent = AppTheme.parseColor(prefs.accentColorHex);
     final suppliers = state.activeSuppliers.map((s) => s.name).toList();
-    final linkedSuggestions = state.supplierProducts
-        .where((sp) => _supplier.isNotEmpty && sp.supplierName.toLowerCase() == _supplier.toLowerCase())
-        .map((sp) => sp.productName)
-        .toSet()
-        .toList()
-      ..sort();
-    final productSuggestions = linkedSuggestions.isNotEmpty
-        ? linkedSuggestions
+    final productSuggestions = _supplier.isNotEmpty
+        ? (state.supplierProducts
+            .where((sp) => sp.supplierName.toLowerCase() == _supplier.toLowerCase())
+            .map((sp) => sp.productName)
+            .toSet()
+            .toList()
+          ..sort())
         : (state.products.map((p) => p.name).toSet().toList()..sort());
     final grandTotal = _rows.fold<double>(0.0, (s, r) => s + r.amount);
 
@@ -304,12 +303,21 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                               _applyProductSuggestion(r, sel, state);
                             },
                             fieldViewBuilder: (ctx, ctrl, fn, onSubmit) {
-                              if (ctrl.text != r.productCtrl.text) ctrl.text = r.productCtrl.text;
+                              if (ctrl.text != r.productCtrl.text) {
+                                ctrl.value = TextEditingValue(
+                                  text: r.productCtrl.text,
+                                  selection: TextSelection.collapsed(offset: r.productCtrl.text.length),
+                                );
+                              }
                               return TextField(
                                 controller: ctrl,
                                 focusNode: fn,
                                 onChanged: (v) => r.productCtrl.text = v,
-                                decoration: const InputDecoration(hintText: 'Product name...', isDense: true),
+                                onSubmitted: (_) => onSubmit(),
+                                decoration: InputDecoration(
+                                  hintText: productSuggestions.isEmpty ? 'No linked products' : 'Product name...',
+                                  isDense: true,
+                                ),
                               );
                             },
                           ),

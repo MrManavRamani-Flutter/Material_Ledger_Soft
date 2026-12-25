@@ -274,10 +274,16 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
                             _page = 1;
                           }),
                           fieldViewBuilder: (ctx, ctrl, fn, onSubmit) {
-                            if (ctrl.text != _searchCtrl.text) ctrl.text = _searchCtrl.text;
+                            if (ctrl.text != _searchCtrl.text) {
+                              ctrl.value = TextEditingValue(
+                                text: _searchCtrl.text,
+                                selection: TextSelection.collapsed(offset: _searchCtrl.text.length),
+                              );
+                            }
                             return TextField(
                               controller: ctrl,
                               focusNode: fn,
+                              onSubmitted: (_) => onSubmit(),
                               onChanged: (v) => setState(() {
                                 _searchCtrl.text = v;
                                 _page = 1;

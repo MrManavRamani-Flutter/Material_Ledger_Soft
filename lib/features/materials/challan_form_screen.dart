@@ -504,11 +504,17 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                                         _applyProductSuggestion(r, sel, state);
                                       },
                                       fieldViewBuilder: (ctx, ctrl, fn, onSubmit) {
-                                        if (ctrl.text != r.productCtrl.text) ctrl.text = r.productCtrl.text;
+                                        if (ctrl.text != r.productCtrl.text) {
+                                          ctrl.value = TextEditingValue(
+                                            text: r.productCtrl.text,
+                                            selection: TextSelection.collapsed(offset: r.productCtrl.text.length),
+                                          );
+                                        }
                                         return TextField(
                                           controller: ctrl,
                                           focusNode: fn,
                                           onChanged: (v) => r.productCtrl.text = v,
+                                          onSubmitted: (_) => onSubmit(),
                                           decoration: InputDecoration(
                                             hintText: productSuggestions.isEmpty ? 'No linked products' : 'Select or type product...',
                                           ),
