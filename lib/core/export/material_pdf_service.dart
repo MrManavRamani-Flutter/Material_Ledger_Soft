@@ -254,8 +254,19 @@ abstract final class MaterialPdfService {
                           _cell(m.qty.toStringAsFixed(m.qty == m.qty.roundToDouble() ? 0 : 2), align: pw.TextAlign.right),
                           _cell(_amt(m.rate), align: pw.TextAlign.right),
                           _cell(_amt(m.amount), align: pw.TextAlign.right, bold: true),
-                          if (showPaidDue) _cell(_amt(m.paidAmount), align: pw.TextAlign.right, color: PdfColors.green800),
-                          if (showPaidDue) _cell(_safe(m.paymentStatus), align: pw.TextAlign.center, bold: true, color: statusColor),
+                          if (showPaidDue)
+                            _cell(
+                              (groupSameChallan && showChallanSubtotals) ? '-' : _amt(m.paidAmount),
+                              align: (groupSameChallan && showChallanSubtotals) ? pw.TextAlign.center : pw.TextAlign.right,
+                              color: (groupSameChallan && showChallanSubtotals) ? PdfColors.grey500 : PdfColors.green800,
+                            ),
+                          if (showPaidDue)
+                            _cell(
+                              (groupSameChallan && showChallanSubtotals) ? '-' : _safe(m.paymentStatus),
+                              align: pw.TextAlign.center,
+                              bold: !(groupSameChallan && showChallanSubtotals),
+                              color: (groupSameChallan && showChallanSubtotals) ? PdfColors.grey500 : statusColor,
+                            ),
                         ],
                       ),
                     );

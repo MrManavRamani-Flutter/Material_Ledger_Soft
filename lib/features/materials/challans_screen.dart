@@ -647,9 +647,9 @@ class _ChallansScreenState extends State<ChallansScreen> {
             Text('${m.qty}'),
             Text('$cur${m.rate.toStringAsFixed(0)}'),
             Text('$cur${m.amount.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold)),
-            Text('$cur${m.paidAmount.toStringAsFixed(0)}', style: const TextStyle(color: AppTheme.successGreen)),
-            Text('$cur${m.remainingAmount.toStringAsFixed(0)}', style: const TextStyle(color: AppTheme.dangerRed)),
-            AppStatusBadge(status: m.paymentStatus, prefs: prefs),
+            Text('-', style: TextStyle(color: AppTheme.textSecondary(context, prefs))),
+            Text('-', style: TextStyle(color: AppTheme.textSecondary(context, prefs))),
+            Text('-', style: TextStyle(color: AppTheme.textSecondary(context, prefs))),
             Row(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
@@ -697,19 +697,28 @@ class _ChallansScreenState extends State<ChallansScreen> {
             final chLabel = m.challanNo.trim().isEmpty ? '-' : '#${m.challanNo}';
 
             out.add([
-              const SizedBox.shrink(),
+              Icon(Icons.summarize_outlined, size: 14, color: accent),
               Text('Subtotal', style: TextStyle(fontWeight: FontWeight.w800, color: accent)),
               Text(chLabel, style: TextStyle(fontWeight: FontWeight.w800, color: accent)),
               Text(m.supplierName, style: TextStyle(fontWeight: FontWeight.w700, color: accent)),
               Text('${groupBuf.length} item(s)', style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.textSecondary(context, prefs))),
-              Text('Challan Wise Total', style: TextStyle(fontWeight: FontWeight.w700, color: accent)),
+              Text('Challan Wise Total', style: TextStyle(fontWeight: FontWeight.w800, color: accent)),
               Text(gQty.toStringAsFixed(gQty == gQty.roundToDouble() ? 0 : 1), style: TextStyle(fontWeight: FontWeight.w800, color: accent)),
               Text('-', style: TextStyle(color: AppTheme.textSecondary(context, prefs))),
               Text('$cur${gAmt.toStringAsFixed(0)}', style: TextStyle(fontWeight: FontWeight.w800, color: accent)),
               Text('$cur${gPaid.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.w800, color: AppTheme.successGreen)),
               Text('$cur${gDue.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.w800, color: AppTheme.dangerRed)),
               AppStatusBadge(status: gStatus, prefs: prefs),
-              const SizedBox.shrink(),
+              IconButton(
+                tooltip: 'Manage Challan Payment',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                icon: Icon(Icons.payments_outlined, size: 15, color: accent),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => ChallanDetailsScreen(challanNo: m.challanNo, supplierName: m.supplierName)),
+                ),
+              ),
             ]);
             groupBuf.clear();
           }
