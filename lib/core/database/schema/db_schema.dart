@@ -116,5 +116,7 @@ abstract final class BackupKeys {
   static const String supplierProducts = 'supplier_products';
   static const String settings = 'app_settings';
   static const String legacySettings = 'settings';
+  static const String trash = 'deleted_entries';
+  static const String auth = 'auth_store';
 }
 

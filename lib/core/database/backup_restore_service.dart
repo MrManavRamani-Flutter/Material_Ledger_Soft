@@ -43,6 +43,9 @@ class BackupRestoreService {
     final suppliers = await _appDb.getSuppliers();
     final sp = await _appDb.getSupplierProducts();
     final prefs = await _appDb.getPreferences();
+    final trash = await _appDb.getTrashItems();
+    final db = await _appDb.database;
+    final authRows = await db.query(DbTables.auth);
 
     final payload = {
       BackupKeys.app: 'Material Ledger',
@@ -53,6 +56,11 @@ class BackupRestoreService {
       BackupKeys.suppliers: suppliers.map((e) => e.toMap()).toList(),
       BackupKeys.supplierProducts: sp.map((e) => e.toMap()).toList(),
       BackupKeys.settings: prefs.toMap(),
+      BackupKeys.trash: trash,
+      BackupKeys.auth: authRows
+          .where((r) => r[AuthCols.key] != 'auth_session_v1')
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(),
     };
     return const JsonEncoder.withIndent('  ').convert(payload);
   }
@@ -242,6 +250,27 @@ class BackupRestoreService {
           if (!isFromLedger) SettingsCols.accentColorHex: '#6366F1',
         });
         await txn.insert(DbTables.settings, prefs.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+
+      if (!effectiveMerge) {
+        await txn.delete(DbTables.trash);
+        for (final raw in _pickList(data, [BackupKeys.trash])) {
+          if (raw is! Map) continue;
+          final m = Map<String, dynamic>.from(raw)..remove(TrashCols.id);
+          await txn.insert(DbTables.trash, m);
+        }
+      }
+
+      for (final raw in _pickList(data, [BackupKeys.auth])) {
+        if (raw is! Map) continue;
+        final k = (raw[AuthCols.key] ?? '').toString();
+        final v = (raw[AuthCols.value] ?? '').toString();
+        if (k.isEmpty || k == 'auth_session_v1') continue;
+        await txn.insert(
+          DbTables.auth,
+          {AuthCols.key: k, AuthCols.value: v},
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       }
     });
   }
