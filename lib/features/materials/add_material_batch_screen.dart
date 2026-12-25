@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_strings.dart';
@@ -6,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/category_specs.dart';
 import '../../core/utils/date_parse_utils.dart';
 import '../../core/widgets/app_dropdown.dart';
+import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../models/material_entry.dart';
@@ -161,7 +163,18 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
         : (state.products.map((p) => p.name).toSet().toList()..sort());
     final grandTotal = _rows.fold<double>(0.0, (s, r) => s + r.amount);
 
-    return Scaffold(
+    void addRow() => setState(() => _rows.add(_BatchMaterialRow()));
+
+    return AppShortcutScope(
+      bindings: AppShortcuts.merge([
+        AppShortcuts.mod(LogicalKeyboardKey.keyS, () {
+          if (!_saving) _saveAll(state);
+        }),
+        AppShortcuts.mod(LogicalKeyboardKey.keyN, addRow),
+        AppShortcuts.mod(LogicalKeyboardKey.enter, addRow),
+        {const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.maybePop(context, false)},
+      ]),
+      child: Scaffold(
       backgroundColor: AppTheme.scaffoldBg(context, prefs),
       appBar: AppBar(
         backgroundColor: AppTheme.cardBg(context, prefs),
@@ -238,9 +251,9 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                 Expanded(child: AppTextField(label: 'Challan Paid (₹)', controller: _paidCtrl, prefs: prefs, keyboardType: const TextInputType.numberWithOptions(decimal: true))),
                 const SizedBox(width: 12),
                 ElevatedButton.icon(
-                  onPressed: () => setState(() => _rows.add(_BatchMaterialRow())),
+                  onPressed: addRow,
                   icon: const Icon(Icons.add_rounded, size: 16),
-                  label: const Text('Add Row'),
+                  label: const Text('Add Row (Ctrl+N)'),
                 ),
               ],
             ),
@@ -381,6 +394,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
           ),
         ],
       ),
+    ),
     );
   }
 

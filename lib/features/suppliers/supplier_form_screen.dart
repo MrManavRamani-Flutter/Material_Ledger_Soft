@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_dropdown.dart';
+import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/app_stat_chip.dart';
 import '../../core/widgets/app_text_field.dart';
@@ -162,7 +164,22 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
     final prefs = state.prefs;
     final accent = AppTheme.parseColor(prefs.accentColorHex);
 
-    return Scaffold(
+    return AppShortcutScope(
+      bindings: AppShortcuts.merge([
+        AppShortcuts.mod(LogicalKeyboardKey.keyS, () {
+          if (!_saving) {
+            if (_isEdit) {
+              _saveEdit(state);
+            } else {
+              _saveBatch(state);
+            }
+          }
+        }),
+        if (!_isEdit) AppShortcuts.mod(LogicalKeyboardKey.keyN, () => setState(() => _rows.add(_SupplierDraftRow()))),
+        if (!_isEdit) AppShortcuts.mod(LogicalKeyboardKey.enter, () => setState(() => _rows.add(_SupplierDraftRow()))),
+        {const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.maybePop(context, false)},
+      ]),
+      child: Scaffold(
       backgroundColor: AppTheme.scaffoldBg(context, prefs),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
@@ -248,6 +265,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 

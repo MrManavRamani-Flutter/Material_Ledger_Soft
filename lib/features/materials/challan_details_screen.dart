@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -7,6 +8,7 @@ import '../../core/export/material_pdf_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_parse_utils.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
+import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/app_stat_chip.dart';
 import '../../core/widgets/app_status_badge.dart';
@@ -63,7 +65,27 @@ class _ChallanDetailsScreenState extends State<ChallanDetailsScreen> {
           )
         : null;
 
-    return Scaffold(
+    return AppShortcutScope(
+      bindings: AppShortcuts.merge([
+        if (summary != null)
+          AppShortcuts.mod(
+            LogicalKeyboardKey.keyE,
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChallanFormScreen(existing: summary))),
+          ),
+        if (items.isNotEmpty)
+          AppShortcuts.mod(
+            LogicalKeyboardKey.keyP,
+            () => MaterialPdfService.openPreviewDialog(
+              context,
+              title: 'Challan Invoice #${widget.challanNo}',
+              subtitle: 'Supplier: ${widget.supplierName}',
+              items: items,
+              prefs: prefs,
+            ),
+          ),
+        {const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.maybePop(context)},
+      ]),
+      child: Scaffold(
       backgroundColor: AppTheme.scaffoldBg(context, prefs),
       appBar: AppBar(
         backgroundColor: AppTheme.cardBg(context, prefs),
@@ -237,6 +259,7 @@ class _ChallanDetailsScreenState extends State<ChallanDetailsScreen> {
           ),
         ],
       ),
+    ),
     );
   }
 }

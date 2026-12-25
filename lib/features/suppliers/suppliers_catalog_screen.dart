@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/category_specs.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_page_header.dart';
+import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/excel_grid_table.dart';
 import '../../providers/material_state.dart';
@@ -28,10 +30,12 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
   int _tab = 0;
   String _productCategoryFilter = AppStrings.catAll;
   final _searchCtrl = TextEditingController();
+  final _searchFocus = FocusNode();
 
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -41,7 +45,18 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
     final prefs = state.prefs;
     final accent = AppTheme.parseColor(prefs.accentColorHex);
 
-    return Column(
+    return AppShortcutScope(
+      bindings: AppShortcuts.merge([
+        AppShortcuts.mod(LogicalKeyboardKey.keyF, () => _searchFocus.requestFocus()),
+        AppShortcuts.mod(LogicalKeyboardKey.keyN, () {
+          if (_tab == 0) {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const SupplierFormScreen()));
+          } else {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const SupplierProductBatchScreen()));
+          }
+        }),
+      ]),
+      child: Column(
       children: [
         AppPageHeader(
           title: 'Suppliers & Products',
@@ -53,6 +68,7 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
               width: AppTheme.isCompactScreen(context) ? 180 : 220,
               child: TextField(
                 controller: _searchCtrl,
+                focusNode: _searchFocus,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   hintText: 'Search supplier or product...',
@@ -123,6 +139,7 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
           ),
         ),
       ],
+    ),
     );
   }
 

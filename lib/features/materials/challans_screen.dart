@@ -1,7 +1,7 @@
-import 'dart:typed_data';
 import 'package:excel/excel.dart' as xl;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -12,6 +12,7 @@ import '../../core/utils/date_parse_utils.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_dropdown.dart';
 import '../../core/widgets/app_pagination_bar.dart';
+import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/app_status_badge.dart';
 import '../../core/widgets/excel_grid_table.dart';
@@ -32,6 +33,7 @@ class ChallansScreen extends StatefulWidget {
 
 class _ChallansScreenState extends State<ChallansScreen> {
   final _searchCtrl = TextEditingController();
+  final _searchFocus = FocusNode();
   String _statusFilter = 'All Status';
   String _supplierFilter = 'All Suppliers';
   String _categoryFilter = AppStrings.catAll;
@@ -45,6 +47,7 @@ class _ChallansScreenState extends State<ChallansScreen> {
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -169,7 +172,27 @@ class _ChallansScreenState extends State<ChallansScreen> {
     final sumPaid = list.fold<double>(0.0, (s, c) => s + c.paidAmount);
     final sumDue = list.fold<double>(0.0, (s, c) => s + c.remainingAmount);
 
-    return Column(
+    return AppShortcutScope(
+      bindings: AppShortcuts.merge([
+        AppShortcuts.mod(LogicalKeyboardKey.keyF, () => _searchFocus.requestFocus()),
+        AppShortcuts.mod(
+          LogicalKeyboardKey.keyN,
+          () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChallanFormScreen())),
+        ),
+        if (allFilteredItems.isNotEmpty)
+          AppShortcuts.mod(
+            LogicalKeyboardKey.keyP,
+            () => MaterialPdfService.openPreviewDialog(
+              context,
+              title: 'Challan Register Report',
+              subtitle: '$safeSupplier • $_categoryFilter • $_statusFilter',
+              items: allFilteredItems,
+              prefs: prefs,
+            ),
+          ),
+        if (list.isNotEmpty) AppShortcuts.mod(LogicalKeyboardKey.keyE, () => _exportExcel(list)),
+      ]),
+      child: Column(
       children: [
         // Top Header + 2nd-Line Status Tabs
         Container(
@@ -217,6 +240,7 @@ class _ChallansScreenState extends State<ChallansScreen> {
                         width: AppTheme.isCompactScreen(context) ? 190 : 230,
                         child: TextField(
                           controller: _searchCtrl,
+                          focusNode: _searchFocus,
                           onChanged: (_) => setState(() => _page = 1),
                           decoration: InputDecoration(
                             hintText: 'Search Challan, Supplier, Item...',
@@ -558,6 +582,7 @@ class _ChallansScreenState extends State<ChallansScreen> {
           }),
         ),
       ],
+    ),
     );
   }
 

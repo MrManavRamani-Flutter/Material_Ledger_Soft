@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_strings.dart';
@@ -7,6 +8,7 @@ import '../../core/utils/category_specs.dart';
 import '../../core/utils/date_parse_utils.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_dropdown.dart';
+import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../models/material_entry.dart';
@@ -141,7 +143,14 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
     if (_supplier.isNotEmpty && !suppliers.contains(_supplier)) suppliers.insert(0, _supplier);
     final cur = prefs.currencySymbol;
 
-    return Scaffold(
+    return AppShortcutScope(
+      bindings: AppShortcuts.merge([
+        AppShortcuts.mod(LogicalKeyboardKey.keyS, () {
+          if (!_saving) _save(state);
+        }),
+        {const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.maybePop(context, false)},
+      ]),
+      child: Scaffold(
       backgroundColor: AppTheme.scaffoldBg(context, prefs),
       appBar: AppBar(
         backgroundColor: AppTheme.cardBg(context, prefs),
@@ -342,6 +351,7 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }

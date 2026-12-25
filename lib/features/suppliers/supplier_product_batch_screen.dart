@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_strings.dart';
@@ -6,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/category_specs.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_dropdown.dart';
+import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../models/material_product.dart';
 import '../../models/supplier_product.dart';
@@ -15,6 +17,7 @@ class _SpRow {
   final int? existingId;
   final int? existingProductId;
   final nameCtrl = TextEditingController();
+  final nameFocus = FocusNode();
   final rateCtrl = TextEditingController();
   final unitCtrl = TextEditingController();
   final mmCtrl = TextEditingController();
@@ -39,6 +42,7 @@ class _SpRow {
 
   void dispose() {
     nameCtrl.dispose();
+    nameFocus.dispose();
     rateCtrl.dispose();
     unitCtrl.dispose();
     mmCtrl.dispose();
@@ -182,7 +186,24 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
     final showMm = CategorySpecs.usesMm(_category);
     final showMtr = CategorySpecs.usesMtr(_category);
 
-    return Scaffold(
+    void addRowAndFocus() {
+      final row = _SpRow(defaultUnit: CategorySpecs.defaultUnit(_category));
+      setState(() => _rows.add(row));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) row.nameFocus.requestFocus();
+      });
+    }
+
+    return AppShortcutScope(
+      bindings: AppShortcuts.merge([
+        AppShortcuts.mod(LogicalKeyboardKey.keyS, () {
+          if (!_saving) _saveAll(state);
+        }),
+        if (!_isEdit) AppShortcuts.mod(LogicalKeyboardKey.keyN, addRowAndFocus),
+        if (!_isEdit) AppShortcuts.mod(LogicalKeyboardKey.enter, addRowAndFocus),
+        {const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.maybePop(context, false)},
+      ]),
+      child: Scaffold(
       backgroundColor: AppTheme.scaffoldBg(context, prefs),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -225,9 +246,9 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
                     children: [
                       if (!_isEdit)
                         OutlinedButton.icon(
-                          onPressed: () => setState(() => _rows.add(_SpRow(defaultUnit: CategorySpecs.defaultUnit(_category)))),
+                          onPressed: addRowAndFocus,
                           icon: const Icon(Icons.add_rounded, size: 16),
-                          label: const Text('Add Row'),
+                          label: const Text('Add Row (Ctrl+N)'),
                         ),
                       OutlinedButton(
                         onPressed: () => Navigator.pop(context, false),
@@ -366,7 +387,7 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
                                     style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textSecondary(context, prefs)),
                                   ),
                                 ),
-                                Expanded(flex: 38, child: _tf(r.nameCtrl, 'Product Name *')),
+                                Expanded(flex: 38, child: _tf(r.nameCtrl, 'Product Name *', focusNode: r.nameFocus)),
                                 Expanded(flex: 16, child: _tf(r.rateCtrl, 'Fixed Rate (₹)')),
                                 Expanded(flex: 14, child: _tf(r.unitCtrl, 'Unit')),
                                 if (showMm) Expanded(flex: 10, child: _tf(r.mmCtrl, 'MM')),
@@ -391,11 +412,12 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
           ],
         ),
       ),
+    ),
     );
   }
 
-  Widget _tf(TextEditingController c, String hint) => Padding(
+  Widget _tf(TextEditingController c, String hint, {FocusNode? focusNode}) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 5),
-        child: TextField(controller: c, decoration: InputDecoration(hintText: hint)),
+        child: TextField(controller: c, focusNode: focusNode, decoration: InputDecoration(hintText: hint)),
       );
 }

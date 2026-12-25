@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -7,6 +8,7 @@ import '../../core/export/material_pdf_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/category_specs.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
+import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/app_stat_chip.dart';
 import '../../core/widgets/excel_grid_table.dart';
@@ -41,7 +43,33 @@ class SupplierProductsScreen extends StatelessWidget {
     final showMm = products.any((sp) => CategorySpecs.usesMm(sp.category) || sp.mm > 0);
     final showMtr = products.any((sp) => CategorySpecs.usesMtr(sp.category) || sp.mtr > 0);
 
-    return Scaffold(
+    return AppShortcutScope(
+      bindings: AppShortcuts.merge([
+        AppShortcuts.mod(
+          LogicalKeyboardKey.keyN,
+          () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => SupplierProductBatchScreen(lockedSupplier: currentSup.name)),
+          ),
+        ),
+        AppShortcuts.mod(
+          LogicalKeyboardKey.keyE,
+          () => Navigator.push(context, MaterialPageRoute(builder: (_) => SupplierFormScreen(existing: currentSup))),
+        ),
+        if (supItems.isNotEmpty)
+          AppShortcuts.mod(
+            LogicalKeyboardKey.keyP,
+            () => MaterialPdfService.openPreviewDialog(
+              context,
+              title: 'Supplier Statement: ${currentSup.name}',
+              subtitle: 'Paid: Rs. ${paid.toStringAsFixed(2)} | Due: Rs. ${due.toStringAsFixed(2)}',
+              items: supItems,
+              prefs: prefs,
+            ),
+          ),
+        {const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.maybePop(context)},
+      ]),
+      child: Scaffold(
       backgroundColor: AppTheme.scaffoldBg(context, prefs),
       appBar: AppBar(
         backgroundColor: AppTheme.cardBg(context, prefs),
@@ -191,6 +219,7 @@ class SupplierProductsScreen extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 }

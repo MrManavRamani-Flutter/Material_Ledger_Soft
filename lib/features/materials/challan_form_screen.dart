@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +9,7 @@ import '../../core/utils/category_specs.dart';
 import '../../core/utils/date_parse_utils.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_dropdown.dart';
+import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/app_stat_chip.dart';
 import '../../core/widgets/app_status_badge.dart';
@@ -234,7 +236,19 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
     final cur = prefs.currencySymbol;
     final fmt = NumberFormat('#,##,##0.00');
 
-    return Scaffold(
+    void addRow() => setState(() => _rows.add(_ChallanItemDraft()));
+
+    return AppShortcutScope(
+      bindings: AppShortcuts.merge([
+        AppShortcuts.mod(LogicalKeyboardKey.keyS, () {
+          if (!_saving) _save(state);
+        }),
+        AppShortcuts.mod(LogicalKeyboardKey.keyN, addRow),
+        AppShortcuts.mod(LogicalKeyboardKey.enter, addRow),
+        if (!widget.isEmbeddedTab)
+          {const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.maybePop(context, false)},
+      ]),
+      child: Scaffold(
       backgroundColor: AppTheme.scaffoldBg(context, prefs),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -436,9 +450,9 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                           Text('Challan Items (${_rows.length})', style: TextStyle(fontSize: AppTheme.scaled(13.5, prefs, context), fontWeight: FontWeight.w800)),
                           const Spacer(),
                           ElevatedButton.icon(
-                            onPressed: () => setState(() => _rows.add(_ChallanItemDraft())),
+                            onPressed: addRow,
                             icon: const Icon(Icons.add_rounded, size: 16),
-                            label: const Text('Add Item Row'),
+                            label: const Text('Add Item Row (Ctrl+N)'),
                           ),
                         ],
                       ),
@@ -611,6 +625,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 
