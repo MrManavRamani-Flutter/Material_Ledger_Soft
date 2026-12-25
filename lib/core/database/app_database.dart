@@ -96,6 +96,7 @@ class AppDatabase {
       CREATE TABLE IF NOT EXISTS ${DbTables.suppliers} (
         ${SupplierCols.id} INTEGER PRIMARY KEY AUTOINCREMENT,
         ${SupplierCols.name} TEXT NOT NULL UNIQUE,
+        ${SupplierCols.defaultCategory} TEXT NOT NULL DEFAULT '',
         ${SupplierCols.phone} TEXT DEFAULT '',
         ${SupplierCols.city} TEXT DEFAULT '',
         ${SupplierCols.gstNo} TEXT DEFAULT '',
@@ -104,6 +105,13 @@ class AppDatabase {
         ${SupplierCols.createdAt} TEXT NOT NULL
       )
     ''');
+    final supCols = await db.rawQuery('PRAGMA table_info(${DbTables.suppliers})');
+    final hasDefaultCat = supCols.any((c) => c['name'] == SupplierCols.defaultCategory);
+    if (!hasDefaultCat) {
+      await db.execute(
+        'ALTER TABLE ${DbTables.suppliers} ADD COLUMN ${SupplierCols.defaultCategory} TEXT NOT NULL DEFAULT \'\'',
+      );
+    }
 
     await db.execute('''
       CREATE TABLE IF NOT EXISTS ${DbTables.supplierProducts} (

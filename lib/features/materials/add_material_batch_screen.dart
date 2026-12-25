@@ -12,7 +12,6 @@ import '../../models/material_entry.dart';
 import '../../providers/material_state.dart';
 
 class _BatchMaterialRow {
-  String category;
   final productCtrl = TextEditingController();
   final typeCtrl = TextEditingController();
   final mmCtrl = TextEditingController();
@@ -22,7 +21,7 @@ class _BatchMaterialRow {
   final notesCtrl = TextEditingController();
   bool rateLocked = true; // Locks 1-meter / fixed catalog rate so Qty/Mtr edits never overwrite it
 
-  _BatchMaterialRow({required this.category});
+  _BatchMaterialRow();
 
   double get qty => double.tryParse(qtyCtrl.text.trim()) ?? 0.0;
   double get rate => double.tryParse(rateCtrl.text.trim()) ?? 0.0;
@@ -52,7 +51,7 @@ class AddMaterialBatchScreen extends StatefulWidget {
 class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
   DateTime _date = DateTime.now();
   String _supplier = '';
-  String _defaultCategory = AppStrings.catSequence;
+  String _category = AppStrings.catSequence;
   final _challanCtrl = TextEditingController();
   final _paidCtrl = TextEditingController(text: '0');
   final List<_BatchMaterialRow> _rows = [];
@@ -63,12 +62,11 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
     super.initState();
     final state = context.read<LedgerState>();
     _supplier = state.activeSuppliers.firstOrNull?.name ?? '';
-    final cat = widget.initialCategory == AppStrings.catAll
+    _category = widget.initialCategory == AppStrings.catAll
         ? state.supplierPrimaryCategory(_supplier)
         : widget.initialCategory;
-    _defaultCategory = cat;
-    _rows.add(_BatchMaterialRow(category: cat));
-    _rows.add(_BatchMaterialRow(category: cat));
+    _rows.add(_BatchMaterialRow());
+    _rows.add(_BatchMaterialRow());
   }
 
   @override
@@ -88,9 +86,9 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
             x.productName.toLowerCase() == productName.toLowerCase())
         .firstOrNull;
     if (sp != null) {
-      row.category = sp.category;
-      row.mmCtrl.text = sp.mm > 0 ? '${sp.mm}' : '';
-      row.mtrCtrl.text = sp.mtr > 0 ? '${sp.mtr}' : '';
+      _category = sp.category;
+      row.mmCtrl.text = CategorySpecs.usesMm(_category) && sp.mm > 0 ? '${sp.mm}' : '';
+      row.mtrCtrl.text = CategorySpecs.usesMtr(_category) && sp.mtr > 0 ? '${sp.mtr}' : '';
       row.rateCtrl.text = sp.rate.toStringAsFixed(2);
       row.rateLocked = true;
       setState(() {});
@@ -98,9 +96,9 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
     }
     final prod = state.products.where((p) => p.name.toLowerCase() == productName.toLowerCase()).firstOrNull;
     if (prod != null) {
-      row.category = prod.category;
-      row.mmCtrl.text = prod.defaultMm > 0 ? '${prod.defaultMm}' : '';
-      row.mtrCtrl.text = prod.defaultMtr > 0 ? '${prod.defaultMtr}' : '';
+      _category = prod.category;
+      row.mmCtrl.text = CategorySpecs.usesMm(_category) && prod.defaultMm > 0 ? '${prod.defaultMm}' : '';
+      row.mtrCtrl.text = CategorySpecs.usesMtr(_category) && prod.defaultMtr > 0 ? '${prod.defaultMtr}' : '';
       row.rateCtrl.text = prod.defaultRate.toStringAsFixed(2);
       row.rateLocked = true;
       setState(() {});
@@ -125,11 +123,11 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
           challanNo: _challanCtrl.text.trim(),
           supplierName: _supplier,
           date: _date,
-          category: r.category,
+          category: _category,
           productName: r.productCtrl.text.trim(),
           itemType: r.typeCtrl.text.trim(),
-          mm: CategorySpecs.usesMm(r.category) ? (double.tryParse(r.mmCtrl.text.trim()) ?? 0.0) : 0.0,
-          mtr: CategorySpecs.usesMtr(r.category) ? (double.tryParse(r.mtrCtrl.text.trim()) ?? 0.0) : 0.0,
+          mm: CategorySpecs.usesMm(_category) ? (double.tryParse(r.mmCtrl.text.trim()) ?? 0.0) : 0.0,
+          mtr: CategorySpecs.usesMtr(_category) ? (double.tryParse(r.mtrCtrl.text.trim()) ?? 0.0) : 0.0,
           qty: r.qty,
           rate: r.rate,
           amount: amt,
@@ -210,44 +208,30 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                     onChanged: (v) => setState(() {
                       _supplier = v ?? '';
                       if (_supplier.isNotEmpty) {
-                        _defaultCategory = state.supplierPrimaryCategory(_supplier);
+                        _category = state.supplierPrimaryCategory(_supplier);
                         for (final r in _rows) {
-                          if (r.productCtrl.text.trim().isEmpty) {
-                            r.category = _defaultCategory;
-                            if (!CategorySpecs.usesMm(_defaultCategory)) r.mmCtrl.clear();
-                            if (!CategorySpecs.usesMtr(_defaultCategory)) r.mtrCtrl.clear();
-                          }
+                          if (!CategorySpecs.usesMm(_category)) r.mmCtrl.clear();
+                          if (!CategorySpecs.usesMtr(_category)) r.mtrCtrl.clear();
                         }
                       }
                     }),
                   ),
                 ),
                 const SizedBox(width: 12),
-                SizedBox(
-                  width: 155,
-                  child: AppDropdown<String>(
-                    label: 'Default Category',
-                    value: _defaultCategory,
-                    prefs: prefs,
-                    items: const [
-                      DropdownMenuItem(value: AppStrings.catSequence, child: Text(AppStrings.catSequence)),
-                      DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
-                      DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
-                    ],
-                    onChanged: (v) {
-                      if (v == null) return;
-                      setState(() {
-                        _defaultCategory = v;
-                        for (final r in _rows) {
-                          if (r.productCtrl.text.trim().isEmpty) {
-                            r.category = v;
-                            if (!CategorySpecs.usesMm(v)) r.mmCtrl.clear();
-                            if (!CategorySpecs.usesMtr(v)) r.mtrCtrl.clear();
-                          }
-                        }
-                      });
-                    },
-                  ),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: AppStrings.catSequence, label: Text(AppStrings.catSequence)),
+                    ButtonSegment(value: AppStrings.catBeads, label: Text(AppStrings.catBeads)),
+                    ButtonSegment(value: AppStrings.catThread, label: Text(AppStrings.catThread)),
+                  ],
+                  selected: {_category},
+                  onSelectionChanged: (sel) => setState(() {
+                    _category = sel.first;
+                    for (final r in _rows) {
+                      if (!CategorySpecs.usesMm(_category)) r.mmCtrl.clear();
+                      if (!CategorySpecs.usesMtr(_category)) r.mtrCtrl.clear();
+                    }
+                  }),
                 ),
                 const SizedBox(width: 12),
                 Expanded(child: AppTextField(label: AppStrings.colChallan, controller: _challanCtrl, prefs: prefs)),
@@ -255,7 +239,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                 Expanded(child: AppTextField(label: 'Challan Paid (₹)', controller: _paidCtrl, prefs: prefs, keyboardType: const TextInputType.numberWithOptions(decimal: true))),
                 const SizedBox(width: 12),
                 ElevatedButton.icon(
-                  onPressed: () => setState(() => _rows.add(_BatchMaterialRow(category: _defaultCategory))),
+                  onPressed: () => setState(() => _rows.add(_BatchMaterialRow())),
                   icon: const Icon(Icons.add_rounded, size: 16),
                   label: const Text('Add Row'),
                 ),
@@ -268,16 +252,21 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
             color: AppTheme.surfaceSubtle(context, prefs),
             child: Row(
               children: [
-                const Expanded(flex: 12, child: Text('Category', style: TextStyle(fontWeight: FontWeight.bold))),
-                const Expanded(flex: 22, child: Text('Product (Auto-Suggest)', style: TextStyle(fontWeight: FontWeight.bold))),
-                const Expanded(flex: 12, child: Text('Type / Color', style: TextStyle(fontWeight: FontWeight.bold))),
-                if (_rows.any((r) => CategorySpecs.usesMm(r.category)))
+                const Expanded(flex: 26, child: Text('Product (Auto-Suggest)', style: TextStyle(fontWeight: FontWeight.bold))),
+                const Expanded(flex: 14, child: Text('Type / Color', style: TextStyle(fontWeight: FontWeight.bold))),
+                if (CategorySpecs.usesMm(_category))
                   const Expanded(flex: 8, child: Text('MM', style: TextStyle(fontWeight: FontWeight.bold))),
-                if (_rows.any((r) => CategorySpecs.usesMtr(r.category)))
+                if (CategorySpecs.usesMtr(_category))
                   const Expanded(flex: 8, child: Text('Mtr', style: TextStyle(fontWeight: FontWeight.bold))),
                 const Expanded(flex: 9, child: Text('Qty', style: TextStyle(fontWeight: FontWeight.bold))),
-                const Expanded(flex: 11, child: Text('1-Mtr / Rate (Lock)', style: TextStyle(fontWeight: FontWeight.bold))),
-                const Expanded(flex: 10, child: Text('Amount', style: TextStyle(fontWeight: FontWeight.bold))),
+                Expanded(
+                  flex: 13,
+                  child: Text(
+                    CategorySpecs.usesMtr(_category) ? '1-Mtr / Rate (Lock)' : 'Rate (Lock)',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const Expanded(flex: 11, child: Text('Amount', style: TextStyle(fontWeight: FontWeight.bold))),
                 const Expanded(flex: 8, child: Text('Action', style: TextStyle(fontWeight: FontWeight.bold))),
               ],
             ),
@@ -288,8 +277,8 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
               itemCount: _rows.length,
               itemBuilder: (_, idx) {
                 final r = _rows[idx];
-                final showMmCol = _rows.any((x) => CategorySpecs.usesMm(x.category));
-                final showMtrCol = _rows.any((x) => CategorySpecs.usesMtr(x.category));
+                final showMmCol = CategorySpecs.usesMm(_category);
+                final showMtrCol = CategorySpecs.usesMtr(_category);
                 return Container(
                   margin: const EdgeInsets.only(bottom: 6),
                   padding: const EdgeInsets.symmetric(vertical: 4),
@@ -301,28 +290,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                   child: Row(
                     children: [
                       Expanded(
-                        flex: 12,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: DropdownButton<String>(
-                            value: r.category,
-                            isExpanded: true,
-                            underline: const SizedBox.shrink(),
-                            items: const [
-                              DropdownMenuItem(value: AppStrings.catSequence, child: Text(AppStrings.catSequence)),
-                              DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
-                              DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
-                            ],
-                            onChanged: (v) => setState(() {
-                              r.category = v ?? r.category;
-                              if (!CategorySpecs.usesMm(r.category)) r.mmCtrl.clear();
-                              if (!CategorySpecs.usesMtr(r.category)) r.mtrCtrl.clear();
-                            }),
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        flex: 22,
+                        flex: 26,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           child: Autocomplete<String>(
@@ -347,24 +315,20 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                           ),
                         ),
                       ),
-                      Expanded(flex: 12, child: _cellField(r.typeCtrl, 'Type')),
+                      Expanded(flex: 14, child: _cellField(r.typeCtrl, 'Type')),
                       if (showMmCol)
                         Expanded(
                           flex: 8,
-                          child: CategorySpecs.usesMm(r.category)
-                              ? _cellField(r.mmCtrl, 'mm', onChanged: (_) => setState(() {}))
-                              : Center(child: Text('-', style: TextStyle(color: AppTheme.textSecondary(context, prefs)))),
+                          child: _cellField(r.mmCtrl, 'mm', onChanged: (_) => setState(() {})),
                         ),
                       if (showMtrCol)
                         Expanded(
                           flex: 8,
-                          child: CategorySpecs.usesMtr(r.category)
-                              ? _cellField(r.mtrCtrl, 'mtr', onChanged: (_) => setState(() {}))
-                              : Center(child: Text('-', style: TextStyle(color: AppTheme.textSecondary(context, prefs)))),
+                          child: _cellField(r.mtrCtrl, 'mtr', onChanged: (_) => setState(() {})),
                         ),
                       Expanded(flex: 9, child: _cellField(r.qtyCtrl, 'Qty', onChanged: (_) => setState(() {}))),
                       Expanded(
-                        flex: 11,
+                        flex: 13,
                         child: Row(
                           children: [
                             Expanded(
@@ -384,7 +348,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                         ),
                       ),
                       Expanded(
-                        flex: 10,
+                        flex: 11,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 6),
                           child: Text('₹${r.amount.toStringAsFixed(2)}', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),

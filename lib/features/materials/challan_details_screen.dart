@@ -128,33 +128,46 @@ class _ChallanDetailsScreenState extends State<ChallanDetailsScreen> {
                   borderRadius: BorderRadius.circular(prefs.borderRadius),
                   border: Border.all(color: AppTheme.border(context, prefs)),
                 ),
-                child: ExcelGridTable(
-                  prefs: prefs,
-                  emptyMessage: 'No items found in this challan.',
-                  columns: const [
-                    ExcelColumn(label: '#', flex: 5, align: TextAlign.center),
-                    ExcelColumn(label: AppStrings.colDate, flex: 11),
-                    ExcelColumn(label: AppStrings.colCategory, flex: 11),
-                    ExcelColumn(label: AppStrings.colProduct, flex: 26),
-                    ExcelColumn(label: AppStrings.colQty, flex: 9, align: TextAlign.right),
-                    ExcelColumn(label: AppStrings.colRate, flex: 12, align: TextAlign.right),
-                    ExcelColumn(label: AppStrings.colAmount, flex: 14, align: TextAlign.right),
-                    ExcelColumn(label: AppStrings.colStatus, flex: 12, align: TextAlign.center),
-                  ],
-                  rows: [
-                    for (int idx = 0; idx < items.length; idx++)
-                      [
-                        Text('${idx + 1}', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textSecondary(context, prefs))),
-                        Text(DateParseUtils.formatDmy(items[idx].date)),
-                        Text(items[idx].category),
-                        Text(items[idx].productName, style: const TextStyle(fontWeight: FontWeight.w600)),
-                        Text('${items[idx].qty}'),
-                        Text('$cur${items[idx].rate.toStringAsFixed(2)}'),
-                        Text('$cur${items[idx].amount.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                        AppStatusBadge(status: items[idx].paymentStatus, prefs: prefs),
-                      ],
-                  ],
-                ),
+                child: () {
+                  final showSpecs = items.any((m) => m.mm > 0 || m.mtr > 0 || m.itemType.isNotEmpty);
+                  return ExcelGridTable(
+                    prefs: prefs,
+                    emptyMessage: 'No items found in this challan.',
+                    columns: [
+                      const ExcelColumn(label: '#', flex: 5, align: TextAlign.center),
+                      const ExcelColumn(label: AppStrings.colDate, flex: 11),
+                      const ExcelColumn(label: AppStrings.colCategory, flex: 11),
+                      const ExcelColumn(label: AppStrings.colProduct, flex: 24),
+                      if (showSpecs) const ExcelColumn(label: AppStrings.colSpecs, flex: 13),
+                      const ExcelColumn(label: AppStrings.colQty, flex: 8, align: TextAlign.right),
+                      const ExcelColumn(label: AppStrings.colRate, flex: 11, align: TextAlign.right),
+                      const ExcelColumn(label: AppStrings.colAmount, flex: 13, align: TextAlign.right),
+                      const ExcelColumn(label: AppStrings.colStatus, flex: 11, align: TextAlign.center),
+                    ],
+                    rows: [
+                      for (int idx = 0; idx < items.length; idx++)
+                        () {
+                          final m = items[idx];
+                          final specs = [
+                            if (m.mm > 0) '${m.mm}mm',
+                            if (m.mtr > 0) '${m.mtr}m',
+                            if (m.itemType.isNotEmpty) m.itemType,
+                          ].join(' • ');
+                          return [
+                            Text('${idx + 1}', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textSecondary(context, prefs))),
+                            Text(DateParseUtils.formatDmy(m.date)),
+                            Text(m.category),
+                            Text(m.productName, style: const TextStyle(fontWeight: FontWeight.w600)),
+                            if (showSpecs) Text(specs.isEmpty ? '-' : specs, style: TextStyle(color: AppTheme.textSecondary(context, prefs))),
+                            Text('${m.qty}'),
+                            Text('$cur${m.rate.toStringAsFixed(2)}'),
+                            Text('$cur${m.amount.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                            AppStatusBadge(status: m.paymentStatus, prefs: prefs),
+                          ];
+                        }(),
+                    ],
+                  );
+                }(),
               ),
             ),
           ),

@@ -181,76 +181,80 @@ abstract final class MaterialPdfService {
           ],
           pw.SizedBox(height: 10),
           // Modern Styled Data Table
-          pw.Table(
-            border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.6),
-            columnWidths: {
+          () {
+            final showSpecs = items.any((m) => m.mm > 0 || m.mtr > 0 || m.itemType.isNotEmpty);
+            final widths = <int, pw.TableColumnWidth>{
               0: const pw.FlexColumnWidth(0.5),
               1: const pw.FlexColumnWidth(1.2),
               2: const pw.FlexColumnWidth(0.9),
               3: const pw.FlexColumnWidth(1.7),
               4: const pw.FlexColumnWidth(1.0),
-              5: const pw.FlexColumnWidth(2.3),
-              6: const pw.FlexColumnWidth(1.3),
-              7: const pw.FlexColumnWidth(0.7),
-              8: const pw.FlexColumnWidth(1.1),
-              9: const pw.FlexColumnWidth(1.2),
-              if (showPaidDue) 10: const pw.FlexColumnWidth(1.1),
-              if (showPaidDue) 11: const pw.FlexColumnWidth(0.9),
-            },
-            children: [
-              // Header Row
-              pw.TableRow(
-                decoration: pw.BoxDecoration(color: accentPdf),
-                children: [
-                  _hdrCell('#', headerTextColor, pw.TextAlign.center),
-                  _hdrCell('Date', headerTextColor),
-                  _hdrCell('Challan', headerTextColor),
-                  _hdrCell('Supplier', headerTextColor),
-                  _hdrCell('Category', headerTextColor),
-                  _hdrCell('Product', headerTextColor),
-                  _hdrCell('Specs', headerTextColor),
-                  _hdrCell('Qty', headerTextColor, pw.TextAlign.right),
-                  _hdrCell('Rate', headerTextColor, pw.TextAlign.right),
-                  _hdrCell('Amount', headerTextColor, pw.TextAlign.right),
-                  if (showPaidDue) _hdrCell('Paid', headerTextColor, pw.TextAlign.right),
-                  if (showPaidDue) _hdrCell('Status', headerTextColor, pw.TextAlign.center),
-                ],
-              ),
-              // Data Rows
-              for (int i = 0; i < items.length; i++)
-                () {
-                  final m = items[i];
-                  final grouped = groupSameChallan && i > 0 && _isSameChallanGroup(items[i - 1], m);
-                  final specs = [
-                    if (m.mm > 0) '${m.mm}mm',
-                    if (m.mtr > 0) '${m.mtr}m',
-                    if (m.itemType.isNotEmpty) _safe(m.itemType),
-                  ].join(' | ');
-                  final statusColor = m.paymentStatus == AppStrings.statusPaid
-                      ? PdfColors.green800
-                      : (m.paymentStatus == AppStrings.statusPartial ? PdfColors.orange800 : PdfColors.red700);
-                  return pw.TableRow(
-                    decoration: pw.BoxDecoration(
-                      color: i.isEven ? PdfColors.white : PdfColors.grey100,
-                    ),
-                    children: [
-                      _cell('${i + 1}', align: pw.TextAlign.center, color: PdfColors.grey700),
-                      _cell(grouped ? '' : DateParseUtils.formatDmy(m.date)),
-                      _cell(grouped ? '->' : _safe(m.challanNo.isEmpty ? '-' : m.challanNo), bold: !grouped, color: grouped ? PdfColors.grey500 : accentPdf),
-                      _cell(grouped ? '' : _safe(m.supplierName), bold: true),
-                      _cell(grouped ? '' : _safe(m.category)),
-                      _cell(_safe(m.productName), bold: true),
-                      _cell(specs.isEmpty ? '-' : specs, color: PdfColors.grey700),
-                      _cell(m.qty.toStringAsFixed(m.qty == m.qty.roundToDouble() ? 0 : 2), align: pw.TextAlign.right),
-                      _cell(_amt(m.rate), align: pw.TextAlign.right),
-                      _cell(_amt(m.amount), align: pw.TextAlign.right, bold: true),
-                      if (showPaidDue) _cell(_amt(m.paidAmount), align: pw.TextAlign.right, color: PdfColors.green800),
-                      if (showPaidDue) _cell(_safe(m.paymentStatus), align: pw.TextAlign.center, bold: true, color: statusColor),
-                    ],
-                  );
-                }(),
-            ],
-          ),
+              5: const pw.FlexColumnWidth(2.4),
+              if (showSpecs) 6: const pw.FlexColumnWidth(1.3),
+              if (showSpecs) 7: const pw.FlexColumnWidth(0.7) else 6: const pw.FlexColumnWidth(0.7),
+              if (showSpecs) 8: const pw.FlexColumnWidth(1.1) else 7: const pw.FlexColumnWidth(1.1),
+              if (showSpecs) 9: const pw.FlexColumnWidth(1.2) else 8: const pw.FlexColumnWidth(1.2),
+              if (showPaidDue) (showSpecs ? 10 : 9): const pw.FlexColumnWidth(1.1),
+              if (showPaidDue) (showSpecs ? 11 : 10): const pw.FlexColumnWidth(0.9),
+            };
+            return pw.Table(
+              border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.6),
+              columnWidths: widths,
+              children: [
+                // Header Row
+                pw.TableRow(
+                  decoration: pw.BoxDecoration(color: accentPdf),
+                  children: [
+                    _hdrCell('#', headerTextColor, pw.TextAlign.center),
+                    _hdrCell('Date', headerTextColor),
+                    _hdrCell('Challan', headerTextColor),
+                    _hdrCell('Supplier', headerTextColor),
+                    _hdrCell('Category', headerTextColor),
+                    _hdrCell('Product', headerTextColor),
+                    if (showSpecs) _hdrCell('Specs', headerTextColor),
+                    _hdrCell('Qty', headerTextColor, pw.TextAlign.right),
+                    _hdrCell('Rate', headerTextColor, pw.TextAlign.right),
+                    _hdrCell('Amount', headerTextColor, pw.TextAlign.right),
+                    if (showPaidDue) _hdrCell('Paid', headerTextColor, pw.TextAlign.right),
+                    if (showPaidDue) _hdrCell('Status', headerTextColor, pw.TextAlign.center),
+                  ],
+                ),
+                // Data Rows
+                for (int i = 0; i < items.length; i++)
+                  () {
+                    final m = items[i];
+                    final grouped = groupSameChallan && i > 0 && _isSameChallanGroup(items[i - 1], m);
+                    final specs = [
+                      if (m.mm > 0) '${m.mm}mm',
+                      if (m.mtr > 0) '${m.mtr}m',
+                      if (m.itemType.isNotEmpty) _safe(m.itemType),
+                    ].join(' | ');
+                    final statusColor = m.paymentStatus == AppStrings.statusPaid
+                        ? PdfColors.green800
+                        : (m.paymentStatus == AppStrings.statusPartial ? PdfColors.orange800 : PdfColors.red700);
+                    return pw.TableRow(
+                      decoration: pw.BoxDecoration(
+                        color: i.isEven ? PdfColors.white : PdfColors.grey100,
+                      ),
+                      children: [
+                        _cell('${i + 1}', align: pw.TextAlign.center, color: PdfColors.grey700),
+                        _cell(grouped ? '' : DateParseUtils.formatDmy(m.date)),
+                        _cell(grouped ? '->' : _safe(m.challanNo.isEmpty ? '-' : m.challanNo), bold: !grouped, color: grouped ? PdfColors.grey500 : accentPdf),
+                        _cell(grouped ? '' : _safe(m.supplierName), bold: true),
+                        _cell(grouped ? '' : _safe(m.category)),
+                        _cell(_safe(m.productName), bold: true),
+                        if (showSpecs) _cell(specs.isEmpty ? '-' : specs, color: PdfColors.grey700),
+                        _cell(m.qty.toStringAsFixed(m.qty == m.qty.roundToDouble() ? 0 : 2), align: pw.TextAlign.right),
+                        _cell(_amt(m.rate), align: pw.TextAlign.right),
+                        _cell(_amt(m.amount), align: pw.TextAlign.right, bold: true),
+                        if (showPaidDue) _cell(_amt(m.paidAmount), align: pw.TextAlign.right, color: PdfColors.green800),
+                        if (showPaidDue) _cell(_safe(m.paymentStatus), align: pw.TextAlign.center, bold: true, color: statusColor),
+                      ],
+                    );
+                  }(),
+              ],
+            );
+          }(),
         ],
       ),
     );

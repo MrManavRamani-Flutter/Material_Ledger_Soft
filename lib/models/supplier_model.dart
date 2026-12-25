@@ -4,6 +4,7 @@ import '../core/database/schema/db_schema.dart';
 class SupplierModel {
   final int? id;
   final String name;
+  final String defaultCategory;
   final String phone;
   final String city;
   final String gstNo;
@@ -14,6 +15,7 @@ class SupplierModel {
   SupplierModel({
     this.id,
     required this.name,
+    this.defaultCategory = '',
     this.phone = '',
     this.city = '',
     this.gstNo = '',
@@ -25,6 +27,7 @@ class SupplierModel {
   SupplierModel copyWith({
     int? id,
     String? name,
+    String? defaultCategory,
     String? phone,
     String? city,
     String? gstNo,
@@ -35,6 +38,7 @@ class SupplierModel {
     return SupplierModel(
       id: id ?? this.id,
       name: name ?? this.name,
+      defaultCategory: defaultCategory ?? this.defaultCategory,
       phone: phone ?? this.phone,
       city: city ?? this.city,
       gstNo: gstNo ?? this.gstNo,
@@ -48,6 +52,7 @@ class SupplierModel {
     return {
       if (id != null) SupplierCols.id: id,
       SupplierCols.name: name.trim(),
+      SupplierCols.defaultCategory: defaultCategory.trim(),
       SupplierCols.phone: phone.trim(),
       SupplierCols.city: city.trim(),
       SupplierCols.gstNo: gstNo.trim(),
@@ -61,6 +66,7 @@ class SupplierModel {
     return SupplierModel(
       id: (map[SupplierCols.id] as num?)?.toInt(),
       name: (map[SupplierCols.name] ?? '').toString().trim(),
+      defaultCategory: (map[SupplierCols.defaultCategory] ?? '').toString().trim(),
       phone: (map[SupplierCols.phone] ?? '').toString().trim(),
       city: (map[SupplierCols.city] ?? '').toString().trim(),
       gstNo: (map[SupplierCols.gstNo] ?? '').toString().trim(),

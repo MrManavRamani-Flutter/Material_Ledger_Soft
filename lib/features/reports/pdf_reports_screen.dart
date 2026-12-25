@@ -72,8 +72,20 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
       ..sort();
     final safeChallan = challanOptions.contains(_challan) ? _challan : 'All Challans';
 
+    // Available categories for the selected supplier
+    final supplierCategories = _supplier == 'All Suppliers'
+        ? [AppStrings.catSequence, AppStrings.catBeads, AppStrings.catThread]
+        : ({
+            ...state.items.where((i) => i.supplierName == _supplier).map((i) => i.category),
+            ...state.supplierProducts.where((sp) => sp.supplierName == _supplier).map((sp) => sp.category),
+            if (state.supplierPrimaryCategory(_supplier).isNotEmpty) state.supplierPrimaryCategory(_supplier),
+          }.toList());
+    final safeCategory = (_category == AppStrings.catAll || supplierCategories.contains(_category))
+        ? _category
+        : AppStrings.catAll;
+
     final filtered = state.items.where((i) {
-      if (_category != AppStrings.catAll && i.category != _category) return false;
+      if (safeCategory != AppStrings.catAll && i.category != safeCategory) return false;
       if (_supplier != 'All Suppliers' && i.supplierName != _supplier) return false;
       if (safeChallan != 'All Challans' && i.challanNo.trim() != safeChallan) return false;
       if (_status != 'All Status' && i.paymentStatus != _status) return false;
@@ -141,13 +153,11 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
                 const SizedBox(height: 10),
                 AppDropdown<String>(
                   label: AppStrings.colCategory,
-                  value: _category,
+                  value: safeCategory,
                   prefs: prefs,
-                  items: const [
-                    DropdownMenuItem(value: AppStrings.catAll, child: Text('All Categories')),
-                    DropdownMenuItem(value: AppStrings.catSequence, child: Text(AppStrings.catSequence)),
-                    DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
-                    DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
+                  items: [
+                    const DropdownMenuItem(value: AppStrings.catAll, child: Text('All Categories')),
+                    ...supplierCategories.map((c) => DropdownMenuItem(value: c, child: Text(c))),
                   ],
                   onChanged: (v) => setState(() => _category = v ?? AppStrings.catAll),
                 ),

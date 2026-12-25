@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
+import '../../core/widgets/app_dropdown.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/app_stat_chip.dart';
 import '../../core/widgets/app_text_field.dart';
@@ -13,6 +14,7 @@ import 'supplier_product_batch_screen.dart';
 import 'supplier_products_screen.dart';
 
 class _SupplierDraftRow {
+  String category = AppStrings.catSequence;
   final nameCtrl = TextEditingController();
   final phoneCtrl = TextEditingController();
   final cityCtrl = TextEditingController();
@@ -38,6 +40,7 @@ class SupplierFormScreen extends StatefulWidget {
 }
 
 class _SupplierFormScreenState extends State<SupplierFormScreen> {
+  String _defaultCategory = AppStrings.catSequence;
   late final TextEditingController _nameCtrl;
   late final TextEditingController _phoneCtrl;
   late final TextEditingController _cityCtrl;
@@ -53,6 +56,9 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
   void initState() {
     super.initState();
     final e = widget.existing;
+    _defaultCategory = e?.defaultCategory.isNotEmpty == true
+        ? e!.defaultCategory
+        : (e != null ? context.read<LedgerState>().supplierPrimaryCategory(e.name) : AppStrings.catSequence);
     _nameCtrl = TextEditingController(text: e?.name ?? '');
     _phoneCtrl = TextEditingController(text: e?.phone ?? '');
     _cityCtrl = TextEditingController(text: e?.city ?? '');
@@ -99,6 +105,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
       await state.saveSupplier(SupplierModel(
         id: widget.existing!.id,
         name: name,
+        defaultCategory: _defaultCategory,
         phone: _phoneCtrl.text.trim(),
         city: _cityCtrl.text.trim(),
         gstNo: _gstCtrl.text.trim(),
@@ -134,6 +141,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
       for (final r in valid) {
         await state.saveSupplier(SupplierModel(
           name: r.nameCtrl.text.trim(),
+          defaultCategory: r.category,
           phone: r.phoneCtrl.text.trim(),
           city: r.cityCtrl.text.trim(),
           gstNo: r.gstCtrl.text.trim(),
@@ -273,6 +281,20 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                       runSpacing: 14,
                       children: [
                         SizedBox(width: fieldW, child: AppTextField(label: 'Supplier / Party Name *', controller: _nameCtrl, prefs: prefs)),
+                        SizedBox(
+                          width: fieldW,
+                          child: AppDropdown<String>(
+                            label: 'Default Material Category',
+                            value: _defaultCategory,
+                            prefs: prefs,
+                            items: const [
+                              DropdownMenuItem(value: AppStrings.catSequence, child: Text(AppStrings.catSequence)),
+                              DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
+                              DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
+                            ],
+                            onChanged: (v) => setState(() => _defaultCategory = v ?? _defaultCategory),
+                          ),
+                        ),
                         SizedBox(width: fieldW, child: AppTextField(label: 'Phone', controller: _phoneCtrl, prefs: prefs)),
                         SizedBox(width: fieldW, child: AppTextField(label: 'City', controller: _cityCtrl, prefs: prefs)),
                         SizedBox(width: fieldW, child: AppTextField(label: 'GSTIN', controller: _gstCtrl, prefs: prefs)),
@@ -357,11 +379,12 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
             child: const Row(
               children: [
                 SizedBox(width: 34, child: Text('#', style: TextStyle(fontWeight: FontWeight.bold))),
-                Expanded(flex: 24, child: Text('Supplier / Party Name *', style: TextStyle(fontWeight: FontWeight.bold))),
-                Expanded(flex: 16, child: Text('Phone', style: TextStyle(fontWeight: FontWeight.bold))),
-                Expanded(flex: 15, child: Text('City', style: TextStyle(fontWeight: FontWeight.bold))),
-                Expanded(flex: 17, child: Text('GSTIN', style: TextStyle(fontWeight: FontWeight.bold))),
-                Expanded(flex: 22, child: Text('Notes', style: TextStyle(fontWeight: FontWeight.bold))),
+                Expanded(flex: 22, child: Text('Supplier / Party Name *', style: TextStyle(fontWeight: FontWeight.bold))),
+                Expanded(flex: 14, child: Text('Category', style: TextStyle(fontWeight: FontWeight.bold))),
+                Expanded(flex: 15, child: Text('Phone', style: TextStyle(fontWeight: FontWeight.bold))),
+                Expanded(flex: 14, child: Text('City', style: TextStyle(fontWeight: FontWeight.bold))),
+                Expanded(flex: 16, child: Text('GSTIN', style: TextStyle(fontWeight: FontWeight.bold))),
+                Expanded(flex: 19, child: Text('Notes', style: TextStyle(fontWeight: FontWeight.bold))),
                 SizedBox(width: 44, child: Text('Del', style: TextStyle(fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
               ],
             ),
@@ -383,11 +406,30 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                   child: Row(
                     children: [
                       SizedBox(width: 34, child: Text('${idx + 1}', style: TextStyle(color: AppTheme.textSecondary(context, prefs), fontWeight: FontWeight.bold))),
-                      Expanded(flex: 24, child: _cell(r.nameCtrl, 'e.g. Khushi Fashion')),
-                      Expanded(flex: 16, child: _cell(r.phoneCtrl, 'Phone')),
-                      Expanded(flex: 15, child: _cell(r.cityCtrl, 'City')),
-                      Expanded(flex: 17, child: _cell(r.gstCtrl, 'GSTIN')),
-                      Expanded(flex: 22, child: _cell(r.notesCtrl, 'Notes')),
+                      Expanded(flex: 22, child: _cell(r.nameCtrl, 'e.g. Khushi Fashion')),
+                      Expanded(
+                        flex: 14,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: DropdownButtonFormField<String>(
+                            key: ValueKey('sup_cat_${idx}_${r.category}'),
+                            initialValue: r.category,
+                            isExpanded: true,
+                            dropdownColor: AppTheme.cardBg(context, prefs),
+                            decoration: const InputDecoration(isDense: true),
+                            items: const [
+                              DropdownMenuItem(value: AppStrings.catSequence, child: Text(AppStrings.catSequence)),
+                              DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
+                              DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
+                            ],
+                            onChanged: (v) => setState(() => r.category = v ?? r.category),
+                          ),
+                        ),
+                      ),
+                      Expanded(flex: 15, child: _cell(r.phoneCtrl, 'Phone')),
+                      Expanded(flex: 14, child: _cell(r.cityCtrl, 'City')),
+                      Expanded(flex: 16, child: _cell(r.gstCtrl, 'GSTIN')),
+                      Expanded(flex: 19, child: _cell(r.notesCtrl, 'Notes')),
                       SizedBox(
                         width: 44,
                         child: IconButton(

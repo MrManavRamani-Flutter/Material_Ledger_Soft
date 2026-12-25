@@ -187,6 +187,7 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Clean Header Bar
             Container(

@@ -26,6 +26,7 @@ class SuppliersCatalogScreen extends StatefulWidget {
 
 class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
   int _tab = 0;
+  String _productCategoryFilter = AppStrings.catAll;
   final _searchCtrl = TextEditingController();
 
   @override
@@ -80,13 +81,31 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
               style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
             ),
           ],
-          bottom: SegmentedButton<int>(
-            segments: [
-              ButtonSegment(value: 0, label: Text('Suppliers (${state.suppliers.length})')),
-              ButtonSegment(value: 1, label: Text('Supplier Products (${state.supplierProducts.length})')),
+          bottom: Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SegmentedButton<int>(
+                segments: [
+                  ButtonSegment(value: 0, label: Text('Suppliers (${state.suppliers.length})')),
+                  ButtonSegment(value: 1, label: Text('Supplier Products (${state.supplierProducts.length})')),
+                ],
+                selected: {_tab},
+                onSelectionChanged: (v) => setState(() => _tab = v.first),
+              ),
+              if (_tab == 1)
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: AppStrings.catAll, label: Text('All')),
+                    ButtonSegment(value: AppStrings.catSequence, label: Text('Sequence')),
+                    ButtonSegment(value: AppStrings.catBeads, label: Text('Beads')),
+                    ButtonSegment(value: AppStrings.catThread, label: Text('Thread')),
+                  ],
+                  selected: {_productCategoryFilter},
+                  onSelectionChanged: (v) => setState(() => _productCategoryFilter = v.first),
+                ),
             ],
-            selected: {_tab},
-            onSelectionChanged: (v) => setState(() => _tab = v.first),
           ),
         ),
         Expanded(
@@ -227,6 +246,7 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
     final q = _searchCtrl.text.trim().toLowerCase();
     final list = state.supplierProducts.where((sp) {
       if (sp.supplierName.trim().isEmpty) return false;
+      if (_productCategoryFilter != AppStrings.catAll && sp.category != _productCategoryFilter) return false;
       if (q.isEmpty) return true;
       return sp.supplierName.toLowerCase().contains(q) || sp.productName.toLowerCase().contains(q) || sp.category.toLowerCase().contains(q);
     }).toList();

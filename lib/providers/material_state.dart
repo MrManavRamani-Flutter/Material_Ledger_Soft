@@ -65,10 +65,16 @@ class LedgerState extends ChangeNotifier {
       .where((i) => i.supplierName.toLowerCase() == supplierName.toLowerCase())
       .fold(0.0, (s, i) => s + i.remainingAmount);
 
-  /// Infers a supplier's primary category from their linked products (or past challans).
+  /// Infers a supplier's primary category from their configured defaultCategory,
+  /// linked products, or past challans.
   String supplierPrimaryCategory(String supplierName) {
     final target = supplierName.trim().toLowerCase();
     if (target.isEmpty) return AppStrings.catSequence;
+
+    final sup = _suppliers.where((s) => s.name.trim().toLowerCase() == target).firstOrNull;
+    if (sup != null && sup.defaultCategory.isNotEmpty) {
+      return sup.defaultCategory;
+    }
 
     final counts = <String, int>{};
     for (final sp in _supplierProducts) {

@@ -49,6 +49,7 @@ abstract final class ProductCols {
 abstract final class SupplierCols {
   static const String id = 'id';
   static const String name = 'name';
+  static const String defaultCategory = 'default_category';
   static const String phone = 'phone';
   static const String city = 'city';
   static const String gstNo = 'gst_no';
