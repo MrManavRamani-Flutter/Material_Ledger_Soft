@@ -8,6 +8,7 @@ import '../../core/utils/date_parse_utils.dart';
 import '../../core/utils/uppercase_text_formatter.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_dropdown.dart';
+import '../../core/widgets/app_password_dialog.dart';
 import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/app_text_field.dart';
@@ -55,7 +56,7 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
     _mtrCtrl = TextEditingController(text: e != null && e.mtr > 0 ? '${e.mtr}' : '');
     _qtyCtrl = TextEditingController(text: e != null && e.qty > 0 ? '${e.qty}' : '');
     _rateCtrl = TextEditingController(text: e != null && e.rate > 0 ? '${e.rate}' : '');
-    _rateLocked = e != null && e.rate > 0 && e.mtr > 0;
+    _rateLocked = e != null && e.rate > 0;
     _paidCtrl = TextEditingController(text: e != null && e.paidAmount > 0 ? '${e.paidAmount}' : '0');
     _notesCtrl = TextEditingController(text: e?.notes ?? '');
   }
@@ -74,8 +75,12 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
     super.dispose();
   }
 
-  double get _liveAmount =>
-      (double.tryParse(_qtyCtrl.text.trim()) ?? 0.0) * (double.tryParse(_rateCtrl.text.trim()) ?? 0.0);
+  double get _liveAmount => CategorySpecs.calculateAmount(
+        category: _category,
+        mtr: double.tryParse(_mtrCtrl.text.trim()) ?? 0.0,
+        qty: double.tryParse(_qtyCtrl.text.trim()) ?? 0.0,
+        rate: double.tryParse(_rateCtrl.text.trim()) ?? 0.0,
+      );
 
   Future<void> _save(LedgerState state) async {
     if (_productCtrl.text.trim().isEmpty) {
@@ -88,7 +93,8 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
       AppSnackBar.showWarning(context, message: 'Enter valid Quantity (> 0) and Rate.');
       return;
     }
-    final amt = qty * rate;
+    final mtrVal = CategorySpecs.usesMtr(_category) ? (double.tryParse(_mtrCtrl.text.trim()) ?? 0.0) : 0.0;
+    final amt = CategorySpecs.calculateAmount(category: _category, mtr: mtrVal, qty: qty, rate: rate);
     final paid = (double.tryParse(_paidCtrl.text.trim()) ?? 0.0).clamp(0.0, amt);
 
     if (widget.existing != null) {
@@ -267,7 +273,16 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
                       if (CategorySpecs.usesMm(_category))
                         SizedBox(width: 120, child: AppTextField(label: 'MM', controller: _mmCtrl, prefs: prefs, keyboardType: const TextInputType.numberWithOptions(decimal: true))),
                       if (CategorySpecs.usesMtr(_category))
-                        SizedBox(width: 120, child: AppTextField(label: 'Meter', controller: _mtrCtrl, prefs: prefs, keyboardType: const TextInputType.numberWithOptions(decimal: true))),
+                        SizedBox(
+                          width: 120,
+                          child: AppTextField(
+                            label: 'Meter',
+                            controller: _mtrCtrl,
+                            prefs: prefs,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -302,9 +317,16 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
                               ),
                             ),
                             IconButton(
-                              tooltip: _rateLocked ? '1-Mtr / Fixed Rate Locked' : 'Lock Fixed Rate',
+                              tooltip: _rateLocked ? 'Rate Locked (Password Required)' : 'Lock Fixed Rate',
                               icon: Icon(_rateLocked ? Icons.lock_rounded : Icons.lock_open_rounded, size: 18, color: _rateLocked ? accent : null),
-                              onPressed: () => setState(() => _rateLocked = !_rateLocked),
+                              onPressed: () async {
+                                if (!_rateLocked) {
+                                  setState(() => _rateLocked = true);
+                                  return;
+                                }
+                                final ok = await AppPasswordDialog.verify(context, prefs: prefs);
+                                if (ok && mounted) setState(() => _rateLocked = false);
+                              },
                             ),
                           ],
                         ),

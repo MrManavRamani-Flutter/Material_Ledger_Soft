@@ -20,5 +20,20 @@ abstract final class CategorySpecs {
         return 'firka';
     }
   }
+
+  /// Calculates line item amount:
+  /// - For Sequence with Mtr > 0: `mtr * rate * qty` (rate is per-meter rate)
+  /// - Otherwise (Thread, Beads, or Mtr <= 0): `qty * rate`
+  static double calculateAmount({
+    required String category,
+    required double mtr,
+    required double qty,
+    required double rate,
+  }) {
+    if (usesMtr(category) && mtr > 0) {
+      return mtr * rate * qty;
+    }
+    return qty * rate;
+  }
 }
 

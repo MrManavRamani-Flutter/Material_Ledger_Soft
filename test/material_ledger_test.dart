@@ -236,4 +236,34 @@ void main() {
     await state.restoreBackupJson(backupJson, merge: false);
     expect(AppShortcuts.label(state.prefs, ShortcutAction.save), 'Ctrl + Shift + D');
   });
+
+  test('CategorySpecs.calculateAmount uses Mtr*Rate*Qty for Sequence and Qty*Rate for Thread/Beads', () async {
+    // Sequence with Mtr > 0: 250 * 0.36 * 5 = 450.0
+    expect(
+      CategorySpecs.calculateAmount(category: AppStrings.catSequence, mtr: 250.0, qty: 5.0, rate: 0.36),
+      closeTo(450.0, 0.001),
+    );
+    // Sequence with Mtr = 1: 1 * 0.36 * 5 = 1.80
+    expect(
+      CategorySpecs.calculateAmount(category: AppStrings.catSequence, mtr: 1.0, qty: 5.0, rate: 0.36),
+      closeTo(1.80, 0.001),
+    );
+    // Thread ignores Mtr: 10 * 24 = 240.0
+    expect(
+      CategorySpecs.calculateAmount(category: AppStrings.catThread, mtr: 5.0, qty: 10.0, rate: 24.0),
+      closeTo(240.0, 0.001),
+    );
+    // Beads ignores Mtr: 10 * 50 = 500.0
+    expect(
+      CategorySpecs.calculateAmount(category: AppStrings.catBeads, mtr: 5.0, qty: 10.0, rate: 50.0),
+      closeTo(500.0, 0.001),
+    );
+
+    // Rate unlock password persists in DB
+    final state = LedgerState();
+    await state.initialize();
+    expect(state.prefs.rateLockPassword, '1234');
+    await state.updatePreferences(state.prefs.copyWith(rateLockPassword: '9988'));
+    expect(state.prefs.rateLockPassword, '9988');
+  });
 }

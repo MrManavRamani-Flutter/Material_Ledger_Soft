@@ -8,6 +8,7 @@ import '../../core/utils/category_specs.dart';
 import '../../core/utils/date_parse_utils.dart';
 import '../../core/utils/uppercase_text_formatter.dart';
 import '../../core/widgets/app_dropdown.dart';
+import '../../core/widgets/app_password_dialog.dart';
 import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/app_text_field.dart';
@@ -29,9 +30,10 @@ class _BatchMaterialRow {
 
   _BatchMaterialRow();
 
+  double get mtr => double.tryParse(mtrCtrl.text.trim()) ?? 0.0;
   double get qty => double.tryParse(qtyCtrl.text.trim()) ?? 0.0;
   double get rate => double.tryParse(rateCtrl.text.trim()) ?? 0.0;
-  double get amount => qty * rate;
+  double amountFor(String category) => CategorySpecs.calculateAmount(category: category, mtr: mtr, qty: qty, rate: rate);
 
   void dispose() {
     productCtrl.dispose();
@@ -96,7 +98,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
       row.mmCtrl.text = CategorySpecs.usesMm(_category) && sp.mm > 0 ? '${sp.mm}' : '';
       row.mtrCtrl.text = CategorySpecs.usesMtr(_category) && sp.mtr > 0 ? '${sp.mtr}' : '';
       row.rateCtrl.text = sp.rate.toStringAsFixed(2);
-      row.rateLocked = true;
+      row.rateLocked = sp.rate > 0;
       setState(() {});
       return;
     }
@@ -106,7 +108,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
       row.mmCtrl.text = CategorySpecs.usesMm(_category) && prod.defaultMm > 0 ? '${prod.defaultMm}' : '';
       row.mtrCtrl.text = CategorySpecs.usesMtr(_category) && prod.defaultMtr > 0 ? '${prod.defaultMtr}' : '';
       row.rateCtrl.text = prod.defaultRate.toStringAsFixed(2);
-      row.rateLocked = true;
+      row.rateLocked = prod.defaultRate > 0;
       setState(() {});
     }
   }
@@ -119,10 +121,10 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
     }
     setState(() => _saving = true);
     try {
-      final totalAll = validRows.fold<double>(0.0, (s, r) => s + r.amount);
+      final totalAll = validRows.fold<double>(0.0, (s, r) => s + r.amountFor(_category));
       double remainingPaid = (double.tryParse(_paidCtrl.text.trim()) ?? 0.0).clamp(0.0, totalAll);
       for (final r in validRows) {
-        final amt = r.amount;
+        final amt = r.amountFor(_category);
         final alloc = remainingPaid.clamp(0.0, amt);
         remainingPaid = (remainingPaid - alloc).clamp(0.0, double.infinity);
         await state.saveMaterial(MaterialEntry(
@@ -165,7 +167,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
             .toList()
           ..sort())
         : (state.products.map((p) => p.name).toSet().toList()..sort());
-    final grandTotal = _rows.fold<double>(0.0, (s, r) => s + r.amount);
+    final grandTotal = _rows.fold<double>(0.0, (s, r) => s + r.amountFor(_category));
 
     void addRow() {
       final row = _BatchMaterialRow();
@@ -411,9 +413,16 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                               ),
                             ),
                             IconButton(
-                              tooltip: r.rateLocked ? 'Rate Locked (Click to Unlock)' : 'Rate Unlocked (Click to Lock)',
+                              tooltip: r.rateLocked ? 'Rate Locked (Password Required)' : 'Lock Rate',
                               icon: Icon(r.rateLocked ? Icons.lock_rounded : Icons.lock_open_rounded, size: 15, color: r.rateLocked ? accent : null),
-                              onPressed: () => setState(() => r.rateLocked = !r.rateLocked),
+                              onPressed: () async {
+                                if (!r.rateLocked) {
+                                  setState(() => r.rateLocked = true);
+                                  return;
+                                }
+                                final ok = await AppPasswordDialog.verify(context, prefs: prefs);
+                                if (ok && mounted) setState(() => r.rateLocked = false);
+                              },
                             ),
                           ],
                         ),
@@ -422,7 +431,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                         flex: 11,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: Text('₹${r.amount.toStringAsFixed(2)}', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
+                          child: Text('₹${r.amountFor(_category).toStringAsFixed(2)}', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
                         ),
                       ),
                       Expanded(

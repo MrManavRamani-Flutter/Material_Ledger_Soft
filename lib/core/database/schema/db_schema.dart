@@ -90,6 +90,7 @@ abstract final class SettingsCols {
   static const String pdfFooterNote = 'pdf_footer_note';
   static const String shortcutBindings = 'shortcut_bindings';
   static const String showShortcutHints = 'show_shortcut_hints';
+  static const String rateLockPassword = 'rate_lock_password';
 }
 
 abstract final class TrashCols {

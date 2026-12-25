@@ -153,7 +153,8 @@ class AppDatabase {
         ${SettingsCols.borderRadius} REAL NOT NULL DEFAULT 8.0,
         ${SettingsCols.pdfFooterNote} TEXT DEFAULT '',
         ${SettingsCols.shortcutBindings} TEXT DEFAULT '',
-        ${SettingsCols.showShortcutHints} INTEGER NOT NULL DEFAULT 1
+        ${SettingsCols.showShortcutHints} INTEGER NOT NULL DEFAULT 1,
+        ${SettingsCols.rateLockPassword} TEXT NOT NULL DEFAULT '1234'
       )
     ''');
     final setCols = await db.rawQuery('PRAGMA table_info(${DbTables.settings})');
@@ -165,6 +166,11 @@ class AppDatabase {
     if (!setCols.any((c) => c['name'] == SettingsCols.showShortcutHints)) {
       await db.execute(
         'ALTER TABLE ${DbTables.settings} ADD COLUMN ${SettingsCols.showShortcutHints} INTEGER NOT NULL DEFAULT 1',
+      );
+    }
+    if (!setCols.any((c) => c['name'] == SettingsCols.rateLockPassword)) {
+      await db.execute(
+        'ALTER TABLE ${DbTables.settings} ADD COLUMN ${SettingsCols.rateLockPassword} TEXT NOT NULL DEFAULT \'1234\'',
       );
     }
 

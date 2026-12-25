@@ -33,6 +33,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late TextEditingController _currencyCtrl;
   late TextEditingController _hexCtrl;
   late TextEditingController _footerCtrl;
+  late TextEditingController _ratePassCtrl;
   String _syncedHex = '';
 
   @override
@@ -46,6 +47,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _currencyCtrl = TextEditingController(text: p.currencySymbol);
     _hexCtrl = TextEditingController(text: p.accentColorHex);
     _footerCtrl = TextEditingController(text: p.pdfFooterNote);
+    _ratePassCtrl = TextEditingController(text: p.rateLockPassword);
     _syncedHex = p.accentColorHex;
   }
 
@@ -58,6 +60,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _currencyCtrl.dispose();
     _hexCtrl.dispose();
     _footerCtrl.dispose();
+    _ratePassCtrl.dispose();
     super.dispose();
   }
 
@@ -69,6 +72,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _currencyCtrl.text = p.currencySymbol;
     _hexCtrl.text = p.accentColorHex;
     _footerCtrl.text = p.pdfFooterNote;
+    _ratePassCtrl.text = p.rateLockPassword;
     _syncedHex = p.accentColorHex;
   }
 
@@ -89,6 +93,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       companyGst: _gstCtrl.text.trim(),
       currencySymbol: _currencyCtrl.text.trim().isEmpty ? '₹' : _currencyCtrl.text.trim(),
       pdfFooterNote: _footerCtrl.text.trim(),
+      rateLockPassword: _ratePassCtrl.text.trim().isEmpty ? '1234' : _ratePassCtrl.text.trim(),
     ));
     if (mounted) AppSnackBar.showSuccess(context, message: AppStrings.msgSettingsSaved);
   }
@@ -340,6 +345,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     AppTextField(label: 'Company Address', controller: _addressCtrl, prefs: prefs),
                     const SizedBox(height: 10),
                     AppTextField(label: 'PDF Footer Note', controller: _footerCtrl, prefs: prefs),
+                    const SizedBox(height: 10),
+                    AppTextField(
+                      label: 'Rate Unlock Password (default: 1234)',
+                      controller: _ratePassCtrl,
+                      prefs: prefs,
+                      hintText: 'Password required to unlock fixed rates',
+                    ),
                   ],
                 ),
               );

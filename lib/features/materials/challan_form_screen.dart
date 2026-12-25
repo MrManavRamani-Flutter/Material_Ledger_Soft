@@ -10,6 +10,7 @@ import '../../core/utils/date_parse_utils.dart';
 import '../../core/utils/uppercase_text_formatter.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_dropdown.dart';
+import '../../core/widgets/app_password_dialog.dart';
 import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/app_stat_chip.dart';
@@ -43,13 +44,14 @@ class _ChallanItemDraft {
     d.qtyCtrl.text = '${e.qty}';
     d.rateCtrl.text = e.rate.toStringAsFixed(2);
     d.notesCtrl.text = e.notes;
-    d.rateLocked = e.rate > 0 && e.mtr > 0;
+    d.rateLocked = e.rate > 0;
     return d;
   }
 
+  double get mtr => double.tryParse(mtrCtrl.text.trim()) ?? 0.0;
   double get qty => double.tryParse(qtyCtrl.text.trim()) ?? 0.0;
   double get rate => double.tryParse(rateCtrl.text.trim()) ?? 0.0;
-  double get amount => qty * rate;
+  double amountFor(String category) => CategorySpecs.calculateAmount(category: category, mtr: mtr, qty: qty, rate: rate);
 
   void dispose() {
     productCtrl.dispose();
@@ -130,7 +132,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
       row.mmCtrl.text = CategorySpecs.usesMm(_category) && sp.mm > 0 ? '${sp.mm}' : '';
       row.mtrCtrl.text = CategorySpecs.usesMtr(_category) && sp.mtr > 0 ? '${sp.mtr}' : '';
       row.rateCtrl.text = sp.rate.toStringAsFixed(2);
-      row.rateLocked = sp.mtr > 0;
+      row.rateLocked = sp.rate > 0;
       setState(() {});
     }
   }
@@ -147,7 +149,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
       return;
     }
 
-    final totalAll = validRows.fold<double>(0.0, (s, r) => s + r.amount);
+    final totalAll = validRows.fold<double>(0.0, (s, r) => s + r.amountFor(_category));
     final paidInput = (double.tryParse(_paidCtrl.text.trim()) ?? 0.0).clamp(0.0, totalAll);
 
     if (_isEdit) {
@@ -167,7 +169,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
       double remainingPaid = paidInput;
       final entries = <MaterialEntry>[];
       for (final r in validRows) {
-        final amt = r.amount;
+        final amt = r.amountFor(_category);
         final alloc = remainingPaid.clamp(0.0, amt);
         remainingPaid = (remainingPaid - alloc).clamp(0.0, double.infinity);
         entries.add(MaterialEntry(
@@ -233,7 +235,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
         .toList()
       ..sort();
 
-    final grandTotal = _rows.fold<double>(0.0, (s, r) => s + r.amount);
+    final grandTotal = _rows.fold<double>(0.0, (s, r) => s + r.amountFor(_category));
     final paidVal = (double.tryParse(_paidCtrl.text.trim()) ?? 0.0).clamp(0.0, grandTotal);
     final dueVal = (grandTotal - paidVal).clamp(0.0, double.infinity);
     final liveStatus = MaterialEntry.deriveStatus(grandTotal, paidVal);
@@ -610,11 +612,18 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                                         ),
                                       ),
                                       IconButton(
-                                        tooltip: r.rateLocked ? 'Rate Locked' : 'Lock Rate',
+                                        tooltip: r.rateLocked ? 'Rate Locked (Password Required)' : 'Lock Rate',
                                         padding: EdgeInsets.zero,
                                         constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                                         icon: Icon(r.rateLocked ? Icons.lock_rounded : Icons.lock_open_rounded, size: 15, color: r.rateLocked ? accent : null),
-                                        onPressed: () => setState(() => r.rateLocked = !r.rateLocked),
+                                        onPressed: () async {
+                                          if (!r.rateLocked) {
+                                            setState(() => r.rateLocked = true);
+                                            return;
+                                          }
+                                          final ok = await AppPasswordDialog.verify(context, prefs: prefs);
+                                          if (ok && mounted) setState(() => r.rateLocked = false);
+                                        },
                                       ),
                                     ],
                                   ),
@@ -623,7 +632,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                                   flex: 11,
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(horizontal: 6),
-                                    child: Text('$cur${r.amount.toStringAsFixed(2)}', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
+                                    child: Text('$cur${r.amountFor(_category).toStringAsFixed(2)}', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
                                   ),
                                 ),
                                 SizedBox(

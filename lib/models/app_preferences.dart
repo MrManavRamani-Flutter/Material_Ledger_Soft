@@ -26,6 +26,7 @@ class AppPreferences {
   final String pdfFooterNote;
   final String shortcutBindingsJson;
   final bool showShortcutHints;
+  final String rateLockPassword;
 
   const AppPreferences({
     this.companyName = 'Material Ledger',
@@ -41,6 +42,7 @@ class AppPreferences {
     this.pdfFooterNote = 'System Generated Material & Challan Statement',
     this.shortcutBindingsJson = '',
     this.showShortcutHints = true,
+    this.rateLockPassword = '1234',
   });
 
   bool get isDark => themeMode != 'warm_light' && themeMode != 'soft_light';
@@ -59,6 +61,7 @@ class AppPreferences {
     String? pdfFooterNote,
     String? shortcutBindingsJson,
     bool? showShortcutHints,
+    String? rateLockPassword,
   }) {
     return AppPreferences(
       companyName: companyName ?? this.companyName,
@@ -74,6 +77,7 @@ class AppPreferences {
       pdfFooterNote: pdfFooterNote ?? this.pdfFooterNote,
       shortcutBindingsJson: shortcutBindingsJson ?? this.shortcutBindingsJson,
       showShortcutHints: showShortcutHints ?? this.showShortcutHints,
+      rateLockPassword: rateLockPassword ?? this.rateLockPassword,
     );
   }
 
@@ -93,6 +97,7 @@ class AppPreferences {
       SettingsCols.pdfFooterNote: pdfFooterNote,
       SettingsCols.shortcutBindings: shortcutBindingsJson,
       SettingsCols.showShortcutHints: showShortcutHints ? 1 : 0,
+      SettingsCols.rateLockPassword: rateLockPassword,
     };
   }
 
@@ -127,6 +132,9 @@ class AppPreferences {
       pdfFooterNote: (map[SettingsCols.pdfFooterNote] ?? def.pdfFooterNote).toString(),
       shortcutBindingsJson: (map[SettingsCols.shortcutBindings] ?? '').toString(),
       showShortcutHints: ((map[SettingsCols.showShortcutHints] as num?)?.toInt() ?? 1) == 1,
+      rateLockPassword: (map[SettingsCols.rateLockPassword] ?? '').toString().trim().isEmpty
+          ? def.rateLockPassword
+          : (map[SettingsCols.rateLockPassword]).toString(),
     );
   }
 }

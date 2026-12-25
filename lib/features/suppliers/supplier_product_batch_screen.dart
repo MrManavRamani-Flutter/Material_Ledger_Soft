@@ -389,7 +389,13 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
                         children: [
                           const SizedBox(width: 34, child: Text('#', style: TextStyle(fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
                           const Expanded(flex: 38, child: Text('Product Name *', style: TextStyle(fontWeight: FontWeight.bold))),
-                          const Expanded(flex: 16, child: Text('Fixed Rate (₹)', style: TextStyle(fontWeight: FontWeight.bold))),
+                          Expanded(
+                            flex: 16,
+                            child: Text(
+                              showMtr ? '1-Mtr Rate (₹)' : 'Fixed Rate (₹)',
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ),
                           const Expanded(flex: 14, child: Text('Unit', style: TextStyle(fontWeight: FontWeight.bold))),
                           if (showMm) const Expanded(flex: 10, child: Text('MM', style: TextStyle(fontWeight: FontWeight.bold))),
                           if (showMtr) const Expanded(flex: 10, child: Text('Mtr', style: TextStyle(fontWeight: FontWeight.bold))),
