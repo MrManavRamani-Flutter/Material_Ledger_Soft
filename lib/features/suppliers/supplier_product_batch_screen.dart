@@ -16,6 +16,7 @@ import '../../models/supplier_product.dart';
 import '../../providers/material_state.dart';
 
 class _SpRow {
+  final rowKey = GlobalKey();
   final int? existingId;
   final int? existingProductId;
   final nameCtrl = TextEditingController();
@@ -194,12 +195,15 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) row.nameFocus.requestFocus();
       });
+      AppShortcuts.scrollRowIntoView(row.rowKey, delta: 1);
     }
 
     void moveRowFrom(int idx, int delta) {
       if (_rows.isEmpty) return;
       final nextIdx = (idx + delta).clamp(0, _rows.length - 1);
-      _rows[nextIdx].nameFocus.requestFocus();
+      final target = _rows[nextIdx];
+      target.nameFocus.requestFocus();
+      AppShortcuts.scrollRowIntoView(target.rowKey, delta: delta);
     }
 
     void moveRow(int delta) {
@@ -395,11 +399,13 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
                     ),
                     Expanded(
                       child: ListView.builder(
+                        cacheExtent: 1000,
                         padding: const EdgeInsets.all(12),
                         itemCount: _rows.length,
                         itemBuilder: (_, idx) {
                           final r = _rows[idx];
                           return Container(
+                            key: r.rowKey,
                             margin: const EdgeInsets.only(bottom: 8),
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                             decoration: BoxDecoration(

@@ -21,6 +21,7 @@ import '../../providers/material_state.dart';
 import '../suppliers/supplier_product_batch_screen.dart';
 
 class _ChallanItemDraft {
+  final rowKey = GlobalKey();
   FocusNode? productFocus;
   final productCtrl = TextEditingController();
   final typeCtrl = TextEditingController();
@@ -245,12 +246,15 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) row.productFocus?.requestFocus();
       });
+      AppShortcuts.scrollRowIntoView(row.rowKey, delta: 1);
     }
 
     void moveRowFrom(int idx, int delta) {
       if (_rows.isEmpty) return;
       final nextIdx = (idx + delta).clamp(0, _rows.length - 1);
-      _rows[nextIdx].productFocus?.requestFocus();
+      final target = _rows[nextIdx];
+      target.productFocus?.requestFocus();
+      AppShortcuts.scrollRowIntoView(target.rowKey, delta: delta);
     }
 
     void moveRow(int delta) {
@@ -521,6 +525,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                     // Rows
                     Expanded(
                       child: ListView.separated(
+                        cacheExtent: 1000,
                         padding: const EdgeInsets.all(10),
                         itemCount: _rows.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 8),
@@ -529,6 +534,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                           final showMmCol = CategorySpecs.usesMm(_category);
                           final showMtrCol = CategorySpecs.usesMtr(_category);
                           return Container(
+                            key: r.rowKey,
                             padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
                             decoration: BoxDecoration(
                               color: AppTheme.surfaceSubtle(context, prefs).withValues(alpha: 0.55),

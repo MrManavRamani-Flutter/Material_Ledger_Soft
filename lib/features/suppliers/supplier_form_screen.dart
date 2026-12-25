@@ -17,6 +17,7 @@ import 'supplier_product_batch_screen.dart';
 import 'supplier_products_screen.dart';
 
 class _SupplierDraftRow {
+  final rowKey = GlobalKey();
   String category = AppStrings.catSequence;
   final nameCtrl = TextEditingController();
   final nameFocus = FocusNode();
@@ -164,7 +165,9 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
   void _moveRowFrom(int idx, int delta) {
     if (_rows.isEmpty) return;
     final nextIdx = (idx + delta).clamp(0, _rows.length - 1);
-    _rows[nextIdx].nameFocus.requestFocus();
+    final target = _rows[nextIdx];
+    target.nameFocus.requestFocus();
+    AppShortcuts.scrollRowIntoView(target.rowKey, delta: delta);
   }
 
   @override
@@ -179,6 +182,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) row.nameFocus.requestFocus();
       });
+      AppShortcuts.scrollRowIntoView(row.rowKey, delta: 1);
     }
 
     void moveRow(int delta) {
@@ -461,11 +465,13 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
           ),
           Expanded(
             child: ListView.builder(
+              cacheExtent: 1000,
               padding: const EdgeInsets.all(10),
               itemCount: _rows.length,
               itemBuilder: (_, idx) {
                 final r = _rows[idx];
                 return Container(
+                  key: r.rowKey,
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
                   decoration: BoxDecoration(

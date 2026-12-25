@@ -254,6 +254,23 @@ abstract final class AppShortcuts {
     return out;
   }
 
+  /// Smoothly scrolls a form row into view when navigating with Up/Down arrows or adding a row.
+  static void scrollRowIntoView(GlobalKey rowKey, {int delta = 1}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = rowKey.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOut,
+          alignmentPolicy: delta < 0
+              ? ScrollPositionAlignmentPolicy.keepVisibleAtStart
+              : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        );
+      }
+    });
+  }
+
   /// Shows the live Keyboard Shortcuts reference dialog (F1 or Ctrl+/).
   static Future<void> showHelpDialog(BuildContext context, AppPreferences prefs) {
     final accent = AppTheme.parseColor(prefs.accentColorHex);

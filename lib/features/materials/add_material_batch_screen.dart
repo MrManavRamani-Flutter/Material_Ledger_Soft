@@ -16,6 +16,7 @@ import '../../models/material_entry.dart';
 import '../../providers/material_state.dart';
 
 class _BatchMaterialRow {
+  final rowKey = GlobalKey();
   FocusNode? productFocus;
   final productCtrl = TextEditingController();
   final typeCtrl = TextEditingController();
@@ -172,12 +173,15 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) row.productFocus?.requestFocus();
       });
+      AppShortcuts.scrollRowIntoView(row.rowKey, delta: 1);
     }
 
     void moveRowFrom(int idx, int delta) {
       if (_rows.isEmpty) return;
       final nextIdx = (idx + delta).clamp(0, _rows.length - 1);
-      _rows[nextIdx].productFocus?.requestFocus();
+      final target = _rows[nextIdx];
+      target.productFocus?.requestFocus();
+      AppShortcuts.scrollRowIntoView(target.rowKey, delta: delta);
     }
 
     void moveRow(int delta) {
@@ -325,6 +329,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
           ),
           Expanded(
             child: ListView.builder(
+              cacheExtent: 1000,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               itemCount: _rows.length,
               itemBuilder: (_, idx) {
@@ -332,6 +337,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                 final showMmCol = CategorySpecs.usesMm(_category);
                 final showMtrCol = CategorySpecs.usesMtr(_category);
                 return Container(
+                  key: r.rowKey,
                   margin: const EdgeInsets.only(bottom: 6),
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   decoration: BoxDecoration(
