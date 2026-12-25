@@ -44,6 +44,7 @@ abstract final class MaterialPdfService {
     String? companyNameOverride,
     String? footerOverride,
     bool groupSameChallan = true,
+    bool showChallanSubtotals = true,
     bool showPaidDue = true,
     bool showSummary = true,
     bool showFooter = true,
@@ -219,11 +220,16 @@ abstract final class MaterialPdfService {
                     if (showPaidDue) _hdrCell('Status', headerTextColor, pw.TextAlign.center),
                   ],
                 ),
-                // Data Rows
-                for (int i = 0; i < items.length; i++)
-                  () {
+                // Data Rows + Challan-wise Subtotals
+                ...() {
+                  final tableRows = <pw.TableRow>[];
+                  final groupBuffer = <MaterialEntry>[];
+
+                  for (int i = 0; i < items.length; i++) {
                     final m = items[i];
                     final grouped = groupSameChallan && i > 0 && _isSameChallanGroup(items[i - 1], m);
+                    groupBuffer.add(m);
+
                     final specs = [
                       if (m.mm > 0) '${m.mm}mm',
                       if (m.mtr > 0) '${m.mtr}m',
@@ -232,26 +238,98 @@ abstract final class MaterialPdfService {
                     final statusColor = m.paymentStatus == AppStrings.statusPaid
                         ? PdfColors.green800
                         : (m.paymentStatus == AppStrings.statusPartial ? PdfColors.orange800 : PdfColors.red700);
-                    return pw.TableRow(
-                      decoration: pw.BoxDecoration(
-                        color: i.isEven ? PdfColors.white : PdfColors.grey100,
+                    tableRows.add(
+                      pw.TableRow(
+                        decoration: pw.BoxDecoration(
+                          color: i.isEven ? PdfColors.white : PdfColors.grey100,
+                        ),
+                        children: [
+                          _cell('${i + 1}', align: pw.TextAlign.center, color: PdfColors.grey700),
+                          _cell(grouped ? '' : DateParseUtils.formatDmy(m.date)),
+                          _cell(grouped ? '->' : _safe(m.challanNo.isEmpty ? '-' : m.challanNo), bold: !grouped, color: grouped ? PdfColors.grey500 : accentPdf),
+                          _cell(grouped ? '' : _safe(m.supplierName), bold: true),
+                          _cell(grouped ? '' : _safe(m.category)),
+                          _cell(_safe(m.productName), bold: true),
+                          if (showSpecs) _cell(specs.isEmpty ? '-' : specs, color: PdfColors.grey700),
+                          _cell(m.qty.toStringAsFixed(m.qty == m.qty.roundToDouble() ? 0 : 2), align: pw.TextAlign.right),
+                          _cell(_amt(m.rate), align: pw.TextAlign.right),
+                          _cell(_amt(m.amount), align: pw.TextAlign.right, bold: true),
+                          if (showPaidDue) _cell(_amt(m.paidAmount), align: pw.TextAlign.right, color: PdfColors.green800),
+                          if (showPaidDue) _cell(_safe(m.paymentStatus), align: pw.TextAlign.center, bold: true, color: statusColor),
+                        ],
                       ),
-                      children: [
-                        _cell('${i + 1}', align: pw.TextAlign.center, color: PdfColors.grey700),
-                        _cell(grouped ? '' : DateParseUtils.formatDmy(m.date)),
-                        _cell(grouped ? '->' : _safe(m.challanNo.isEmpty ? '-' : m.challanNo), bold: !grouped, color: grouped ? PdfColors.grey500 : accentPdf),
-                        _cell(grouped ? '' : _safe(m.supplierName), bold: true),
-                        _cell(grouped ? '' : _safe(m.category)),
-                        _cell(_safe(m.productName), bold: true),
-                        if (showSpecs) _cell(specs.isEmpty ? '-' : specs, color: PdfColors.grey700),
-                        _cell(m.qty.toStringAsFixed(m.qty == m.qty.roundToDouble() ? 0 : 2), align: pw.TextAlign.right),
-                        _cell(_amt(m.rate), align: pw.TextAlign.right),
-                        _cell(_amt(m.amount), align: pw.TextAlign.right, bold: true),
-                        if (showPaidDue) _cell(_amt(m.paidAmount), align: pw.TextAlign.right, color: PdfColors.green800),
-                        if (showPaidDue) _cell(_safe(m.paymentStatus), align: pw.TextAlign.center, bold: true, color: statusColor),
-                      ],
                     );
-                  }(),
+
+                    final isGroupEnd = i == items.length - 1 || !_isSameChallanGroup(m, items[i + 1]);
+                    if (isGroupEnd) {
+                      if (showChallanSubtotals && groupSameChallan) {
+                        final gQty = groupBuffer.fold<double>(0.0, (s, x) => s + x.qty);
+                        final gAmt = groupBuffer.fold<double>(0.0, (s, x) => s + x.amount);
+                        final gPaid = groupBuffer.fold<double>(0.0, (s, x) => s + x.paidAmount);
+                        final gDue = (gAmt - gPaid).clamp(0.0, double.infinity);
+                        final chLabel = m.challanNo.trim().isEmpty ? '-' : '#${_safe(m.challanNo)}';
+                        tableRows.add(
+                          pw.TableRow(
+                            decoration: pw.BoxDecoration(color: accentSoft),
+                            children: [
+                              _cell('', color: accentPdf),
+                              _cell('', color: accentPdf),
+                              _cell(chLabel, bold: true, color: accentPdf),
+                              _cell('Challan Subtotal', bold: true, color: accentPdf),
+                              _cell('${groupBuffer.length} item(s)', bold: true, color: PdfColors.grey700),
+                              _cell(_safe(m.supplierName), bold: true, color: PdfColors.grey800),
+                              if (showSpecs) _cell(''),
+                              _cell(gQty.toStringAsFixed(gQty == gQty.roundToDouble() ? 0 : 2), align: pw.TextAlign.right, bold: true, color: accentPdf),
+                              _cell('-', align: pw.TextAlign.right, color: PdfColors.grey600),
+                              _cell(_amt(gAmt), align: pw.TextAlign.right, bold: true, color: accentPdf),
+                              if (showPaidDue) _cell(_amt(gPaid), align: pw.TextAlign.right, bold: true, color: PdfColors.green800),
+                              if (showPaidDue)
+                                _cell(
+                                  gDue <= 0 ? 'Paid' : 'Due: ${_amt(gDue)}',
+                                  align: pw.TextAlign.center,
+                                  bold: true,
+                                  color: gDue <= 0 ? PdfColors.green800 : PdfColors.red700,
+                                ),
+                            ],
+                          ),
+                        );
+                      }
+                      groupBuffer.clear();
+                    }
+                  }
+
+                  // Grand Total Row
+                  if (items.isNotEmpty) {
+                    final totalQty = items.fold<double>(0.0, (s, x) => s + x.qty);
+                    tableRows.add(
+                      pw.TableRow(
+                        decoration: const pw.BoxDecoration(color: PdfColors.grey200),
+                        children: [
+                          _cell(''),
+                          _cell(''),
+                          _cell('TOTAL', bold: true, color: PdfColors.black),
+                          _cell('Grand Total', bold: true, color: PdfColors.black),
+                          _cell('${items.length} item(s)', bold: true, color: PdfColors.grey800),
+                          _cell(''),
+                          if (showSpecs) _cell(''),
+                          _cell(totalQty.toStringAsFixed(totalQty == totalQty.roundToDouble() ? 0 : 2), align: pw.TextAlign.right, bold: true, color: PdfColors.black),
+                          _cell('', align: pw.TextAlign.right),
+                          _cell(_amt(total), align: pw.TextAlign.right, bold: true, color: PdfColors.black),
+                          if (showPaidDue) _cell(_amt(paid), align: pw.TextAlign.right, bold: true, color: PdfColors.green800),
+                          if (showPaidDue)
+                            _cell(
+                              due <= 0 ? 'Paid' : 'Due: ${_amt(due)}',
+                              align: pw.TextAlign.center,
+                              bold: true,
+                              color: due <= 0 ? PdfColors.green800 : PdfColors.red700,
+                            ),
+                        ],
+                      ),
+                    );
+                  }
+
+                  return tableRows;
+                }(),
               ],
             );
           }(),

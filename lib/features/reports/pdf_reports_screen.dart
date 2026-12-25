@@ -33,6 +33,7 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
   late TextEditingController _footerCtrl;
 
   bool _groupChallan = true;
+  bool _showChallanSubtotals = true;
   bool _showPaidDue = true;
   bool _showSummary = true;
   bool _showFooter = true;
@@ -97,7 +98,16 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
         }
       }
       return true;
-    }).toList();
+    }).toList()
+      ..sort((a, b) {
+        final dc = DateParseUtils.dateOnly(b.date).compareTo(DateParseUtils.dateOnly(a.date));
+        if (dc != 0) return dc;
+        final cc = a.challanNo.trim().toLowerCase().compareTo(b.challanNo.trim().toLowerCase());
+        if (cc != 0) return cc;
+        final sc = a.supplierName.trim().toLowerCase().compareTo(b.supplierName.trim().toLowerCase());
+        if (sc != 0) return sc;
+        return (a.id ?? 0).compareTo(b.id ?? 0);
+      });
 
     final autoSubtitle = _subtitleCtrl.text.trim().isNotEmpty
         ? _subtitleCtrl.text.trim()
@@ -222,6 +232,13 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
                 SwitchListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
+                  title: const Text('Challan-wise Subtotals'),
+                  value: _showChallanSubtotals,
+                  onChanged: (v) => setState(() => _showChallanSubtotals = v),
+                ),
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
                   title: const Text('Show Paid & Status'),
                   value: _showPaidDue,
                   onChanged: (v) => setState(() => _showPaidDue = v),
@@ -285,6 +302,7 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
                   companyNameOverride: _companyCtrl.text,
                   footerOverride: _footerCtrl.text,
                   groupSameChallan: _groupChallan,
+                  showChallanSubtotals: _showChallanSubtotals,
                   showPaidDue: _showPaidDue,
                   showSummary: _showSummary,
                   showFooter: _showFooter,
