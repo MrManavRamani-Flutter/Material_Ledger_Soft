@@ -161,6 +161,12 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
     }
   }
 
+  void _moveRowFrom(int idx, int delta) {
+    if (_rows.isEmpty) return;
+    final nextIdx = (idx + delta).clamp(0, _rows.length - 1);
+    _rows[nextIdx].nameFocus.requestFocus();
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<LedgerState>();
@@ -178,8 +184,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
     void moveRow(int delta) {
       if (_rows.isEmpty) return;
       final curIdx = _rows.indexWhere((r) => r.nameFocus.hasFocus);
-      final nextIdx = ((curIdx < 0 ? 0 : curIdx) + delta).clamp(0, _rows.length - 1);
-      _rows[nextIdx].nameFocus.requestFocus();
+      _moveRowFrom(curIdx < 0 ? 0 : curIdx, delta);
     }
 
     return AppShortcutScope(
@@ -197,6 +202,8 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
         if (!_isEdit) AppShortcuts.action(prefs, ShortcutAction.addRow, addRow),
         if (!_isEdit) AppShortcuts.mod(LogicalKeyboardKey.arrowUp, () => moveRow(-1)),
         if (!_isEdit) AppShortcuts.mod(LogicalKeyboardKey.arrowDown, () => moveRow(1)),
+        AppShortcuts.mod(LogicalKeyboardKey.arrowLeft, () => FocusScope.of(context).previousFocus()),
+        AppShortcuts.mod(LogicalKeyboardKey.arrowRight, () => FocusScope.of(context).nextFocus()),
         AppShortcuts.action(prefs, ShortcutAction.back, () => Navigator.maybePop(context, false)),
       ]),
       child: Scaffold(
@@ -287,9 +294,9 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
             ShortcutHintStrip(
               prefs: prefs,
               hints: [
-                ('Tab / ↵', 'Next Field'),
-                ('Shift+Tab', 'Prev Field'),
-                if (!_isEdit) ('Ctrl+↑/↓', 'Prev/Next Row'),
+                ('Tab / ↵ / Ctrl+→', 'Next Field'),
+                ('Shift+Tab / Ctrl+←', 'Prev Field'),
+                if (!_isEdit) ('↑/↓ / Ctrl+↑/↓', 'Prev/Next Row'),
                 if (!_isEdit) (AppShortcuts.label(prefs, ShortcutAction.addRow), 'Add Row'),
                 (AppShortcuts.label(prefs, ShortcutAction.save), _isEdit ? 'Update' : 'Save All'),
                 (AppShortcuts.label(prefs, ShortcutAction.back), 'Back'),
@@ -469,7 +476,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                   child: Row(
                     children: [
                       SizedBox(width: 34, child: Text('${idx + 1}', style: TextStyle(color: AppTheme.textSecondary(context, prefs), fontWeight: FontWeight.bold))),
-                      Expanded(flex: 22, child: _cell(r.nameCtrl, 'e.g. KHUSHI FASHION', focusNode: r.nameFocus, upperCase: true)),
+                      Expanded(flex: 22, child: _cell(r.nameCtrl, 'e.g. KHUSHI FASHION', focusNode: r.nameFocus, upperCase: true, onRowMove: (d) => _moveRowFrom(idx, d))),
                       Expanded(
                         flex: 14,
                         child: Padding(
@@ -489,10 +496,10 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                           ),
                         ),
                       ),
-                      Expanded(flex: 15, child: _cell(r.phoneCtrl, 'Phone')),
-                      Expanded(flex: 14, child: _cell(r.cityCtrl, 'City')),
-                      Expanded(flex: 16, child: _cell(r.gstCtrl, 'GSTIN')),
-                      Expanded(flex: 19, child: _cell(r.notesCtrl, 'Notes')),
+                      Expanded(flex: 15, child: _cell(r.phoneCtrl, 'Phone', onRowMove: (d) => _moveRowFrom(idx, d))),
+                      Expanded(flex: 14, child: _cell(r.cityCtrl, 'City', onRowMove: (d) => _moveRowFrom(idx, d))),
+                      Expanded(flex: 16, child: _cell(r.gstCtrl, 'GSTIN', onRowMove: (d) => _moveRowFrom(idx, d))),
+                      Expanded(flex: 19, child: _cell(r.notesCtrl, 'Notes', onRowMove: (d) => _moveRowFrom(idx, d))),
                       SizedBox(
                         width: 44,
                         child: IconButton(
@@ -511,16 +518,15 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
     );
   }
 
-  Widget _cell(TextEditingController ctrl, String hint, {FocusNode? focusNode, bool upperCase = false}) => Padding(
+  Widget _cell(TextEditingController ctrl, String hint, {FocusNode? focusNode, bool upperCase = false, ValueChanged<int>? onRowMove}) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 5),
-        child: TextField(
+        child: AppCellTextField(
           controller: ctrl,
+          hintText: hint,
           focusNode: focusNode,
-          textInputAction: TextInputAction.next,
-          onSubmitted: (_) => FocusScope.of(context).nextFocus(),
           textCapitalization: upperCase ? TextCapitalization.characters : TextCapitalization.none,
           inputFormatters: upperCase ? const [UpperCaseTextFormatter()] : null,
-          decoration: InputDecoration(hintText: hint),
+          onRowMove: onRowMove,
         ),
       );
 }

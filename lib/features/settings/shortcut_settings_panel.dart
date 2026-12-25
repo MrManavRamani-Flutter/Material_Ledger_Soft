@@ -262,9 +262,19 @@ class _ShortcutSettingsPanelState extends State<ShortcutSettingsPanel> {
                   ),
                   for (final cat in categories)
                     ChoiceChip(
-                      label: Text(cat),
+                      label: Text(
+                        cat,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: _categoryFilter == cat ? accent : AppTheme.textPrimary(context, prefs),
+                        ),
+                      ),
                       selected: _categoryFilter == cat,
+                      checkmarkColor: accent,
                       selectedColor: accent.withValues(alpha: 0.18),
+                      side: BorderSide(
+                        color: _categoryFilter == cat ? accent : AppTheme.border(context, prefs),
+                      ),
                       onSelected: (_) => setState(() => _categoryFilter = cat),
                     ),
                 ],
@@ -273,16 +283,16 @@ class _ShortcutSettingsPanelState extends State<ShortcutSettingsPanel> {
           ),
         ),
         const SizedBox(height: 12),
-        // Shortcuts Table
-        Container(
-          height: 500,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: AppTheme.cardBg(context, prefs),
-            borderRadius: BorderRadius.circular(prefs.borderRadius),
-            border: Border.all(color: AppTheme.border(context, prefs)),
-          ),
-          child: ExcelGridTable(
+        // Full-Height Shortcuts Table
+        Expanded(
+          child: Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: AppTheme.cardBg(context, prefs),
+              borderRadius: BorderRadius.circular(prefs.borderRadius),
+              border: Border.all(color: AppTheme.border(context, prefs)),
+            ),
+            child: ExcelGridTable(
             prefs: prefs,
             emptyMessage: 'No shortcuts match your search.',
             columns: const [
@@ -341,6 +351,7 @@ class _ShortcutSettingsPanelState extends State<ShortcutSettingsPanel> {
                 }(),
             ],
           ),
+        ),
         ),
       ],
     );

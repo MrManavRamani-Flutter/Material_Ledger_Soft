@@ -196,11 +196,16 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
       });
     }
 
+    void moveRowFrom(int idx, int delta) {
+      if (_rows.isEmpty) return;
+      final nextIdx = (idx + delta).clamp(0, _rows.length - 1);
+      _rows[nextIdx].nameFocus.requestFocus();
+    }
+
     void moveRow(int delta) {
       if (_rows.isEmpty) return;
       final curIdx = _rows.indexWhere((r) => r.nameFocus.hasFocus);
-      final nextIdx = ((curIdx < 0 ? 0 : curIdx) + delta).clamp(0, _rows.length - 1);
-      _rows[nextIdx].nameFocus.requestFocus();
+      moveRowFrom(curIdx < 0 ? 0 : curIdx, delta);
     }
 
     return AppShortcutScope(
@@ -212,6 +217,8 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
         if (!_isEdit) AppShortcuts.action(prefs, ShortcutAction.addRow, addRowAndFocus),
         if (!_isEdit) AppShortcuts.mod(LogicalKeyboardKey.arrowUp, () => moveRow(-1)),
         if (!_isEdit) AppShortcuts.mod(LogicalKeyboardKey.arrowDown, () => moveRow(1)),
+        AppShortcuts.mod(LogicalKeyboardKey.arrowLeft, () => FocusScope.of(context).previousFocus()),
+        AppShortcuts.mod(LogicalKeyboardKey.arrowRight, () => FocusScope.of(context).nextFocus()),
         AppShortcuts.action(prefs, ShortcutAction.back, () => Navigator.maybePop(context, false)),
       ]),
       child: Scaffold(
@@ -348,9 +355,9 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
             ShortcutHintStrip(
               prefs: prefs,
               hints: [
-                ('Tab / ↵', 'Next Field'),
-                ('Shift+Tab', 'Prev Field'),
-                if (!_isEdit) ('Ctrl+↑/↓', 'Prev/Next Row'),
+                ('Tab / ↵ / Ctrl+→', 'Next Field'),
+                ('Shift+Tab / Ctrl+←', 'Prev Field'),
+                if (!_isEdit) ('↑/↓ / Ctrl+↑/↓', 'Prev/Next Row'),
                 if (!_isEdit) (AppShortcuts.label(prefs, ShortcutAction.addRow), 'Add Row'),
                 (AppShortcuts.label(prefs, ShortcutAction.save), _isEdit ? 'Update' : 'Save All'),
                 (AppShortcuts.label(prefs, ShortcutAction.back), 'Back'),
@@ -410,11 +417,11 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
                                     style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textSecondary(context, prefs)),
                                   ),
                                 ),
-                                Expanded(flex: 38, child: _tf(r.nameCtrl, 'Product Name *', focusNode: r.nameFocus, upperCase: true)),
-                                Expanded(flex: 16, child: _tf(r.rateCtrl, 'Fixed Rate (₹)')),
-                                Expanded(flex: 14, child: _tf(r.unitCtrl, 'Unit')),
-                                if (showMm) Expanded(flex: 10, child: _tf(r.mmCtrl, 'MM')),
-                                if (showMtr) Expanded(flex: 10, child: _tf(r.mtrCtrl, 'Mtr')),
+                                Expanded(flex: 38, child: _tf(r.nameCtrl, 'Product Name *', focusNode: r.nameFocus, upperCase: true, onRowMove: (d) => moveRowFrom(idx, d))),
+                                Expanded(flex: 16, child: _tf(r.rateCtrl, 'Fixed Rate (₹)', onRowMove: (d) => moveRowFrom(idx, d))),
+                                Expanded(flex: 14, child: _tf(r.unitCtrl, 'Unit', onRowMove: (d) => moveRowFrom(idx, d))),
+                                if (showMm) Expanded(flex: 10, child: _tf(r.mmCtrl, 'MM', onRowMove: (d) => moveRowFrom(idx, d))),
+                                if (showMtr) Expanded(flex: 10, child: _tf(r.mtrCtrl, 'Mtr', onRowMove: (d) => moveRowFrom(idx, d))),
                                 SizedBox(
                                   width: 44,
                                   child: IconButton(
@@ -439,16 +446,15 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
     );
   }
 
-  Widget _tf(TextEditingController c, String hint, {FocusNode? focusNode, bool upperCase = false}) => Padding(
+  Widget _tf(TextEditingController c, String hint, {FocusNode? focusNode, bool upperCase = false, ValueChanged<int>? onRowMove}) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 5),
-        child: TextField(
+        child: AppCellTextField(
           controller: c,
+          hintText: hint,
           focusNode: focusNode,
-          textInputAction: TextInputAction.next,
-          onSubmitted: (_) => FocusScope.of(context).nextFocus(),
           textCapitalization: upperCase ? TextCapitalization.characters : TextCapitalization.none,
           inputFormatters: upperCase ? const [UpperCaseTextFormatter()] : null,
-          decoration: InputDecoration(hintText: hint),
+          onRowMove: onRowMove,
         ),
       );
 }

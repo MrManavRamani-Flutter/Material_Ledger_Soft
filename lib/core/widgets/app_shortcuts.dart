@@ -114,6 +114,10 @@ class ShortcutBinding {
     'Tab': LogicalKeyboardKey.tab,
     'Space': LogicalKeyboardKey.space,
     '/': LogicalKeyboardKey.slash,
+    '←': LogicalKeyboardKey.arrowLeft,
+    '→': LogicalKeyboardKey.arrowRight,
+    '↑': LogicalKeyboardKey.arrowUp,
+    '↓': LogicalKeyboardKey.arrowDown,
   };
 
   static String? nameForLogicalKey(LogicalKeyboardKey key) {
@@ -506,6 +510,57 @@ class AppShortcutScope extends StatelessWidget {
       child: Focus(
         autofocus: autofocus,
         child: child,
+      ),
+    );
+  }
+}
+
+/// Data-entry cell TextField with Up/Down row jumping, Ctrl/Alt+Left/Right column navigation, and Enter-to-next.
+class AppCellTextField extends StatelessWidget {
+  final TextEditingController controller;
+  final FocusNode? focusNode;
+  final String hintText;
+  final bool readOnly;
+  final bool isDense;
+  final TextCapitalization textCapitalization;
+  final List<TextInputFormatter>? inputFormatters;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<int>? onRowMove;
+
+  const AppCellTextField({
+    super.key,
+    required this.controller,
+    required this.hintText,
+    this.focusNode,
+    this.readOnly = false,
+    this.isDense = false,
+    this.textCapitalization = TextCapitalization.none,
+    this.inputFormatters,
+    this.onChanged,
+    this.onRowMove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return CallbackShortcuts(
+      bindings: {
+        if (onRowMove != null) const SingleActivator(LogicalKeyboardKey.arrowUp): () => onRowMove!(-1),
+        if (onRowMove != null) const SingleActivator(LogicalKeyboardKey.arrowDown): () => onRowMove!(1),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft, control: true): () => FocusScope.of(context).previousFocus(),
+        const SingleActivator(LogicalKeyboardKey.arrowRight, control: true): () => FocusScope.of(context).nextFocus(),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): () => FocusScope.of(context).previousFocus(),
+        const SingleActivator(LogicalKeyboardKey.arrowRight, alt: true): () => FocusScope.of(context).nextFocus(),
+      },
+      child: TextField(
+        controller: controller,
+        focusNode: focusNode,
+        readOnly: readOnly,
+        textInputAction: TextInputAction.next,
+        textCapitalization: textCapitalization,
+        inputFormatters: inputFormatters,
+        onSubmitted: (_) => FocusScope.of(context).nextFocus(),
+        onChanged: onChanged,
+        decoration: InputDecoration(hintText: hintText, isDense: isDense),
       ),
     );
   }

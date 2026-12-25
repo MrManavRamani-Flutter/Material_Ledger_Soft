@@ -247,11 +247,16 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
       });
     }
 
+    void moveRowFrom(int idx, int delta) {
+      if (_rows.isEmpty) return;
+      final nextIdx = (idx + delta).clamp(0, _rows.length - 1);
+      _rows[nextIdx].productFocus?.requestFocus();
+    }
+
     void moveRow(int delta) {
       if (_rows.isEmpty) return;
       final curIdx = _rows.indexWhere((r) => r.productFocus?.hasFocus ?? false);
-      final nextIdx = ((curIdx < 0 ? 0 : curIdx) + delta).clamp(0, _rows.length - 1);
-      _rows[nextIdx].productFocus?.requestFocus();
+      moveRowFrom(curIdx < 0 ? 0 : curIdx, delta);
     }
 
     return AppShortcutScope(
@@ -263,6 +268,8 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
         AppShortcuts.action(prefs, ShortcutAction.addRow, addRow),
         AppShortcuts.mod(LogicalKeyboardKey.arrowUp, () => moveRow(-1)),
         AppShortcuts.mod(LogicalKeyboardKey.arrowDown, () => moveRow(1)),
+        AppShortcuts.mod(LogicalKeyboardKey.arrowLeft, () => FocusScope.of(context).previousFocus()),
+        AppShortcuts.mod(LogicalKeyboardKey.arrowRight, () => FocusScope.of(context).nextFocus()),
         if (!widget.isEmbeddedTab)
           AppShortcuts.action(prefs, ShortcutAction.back, () => Navigator.maybePop(context, false)),
       ]),
@@ -453,9 +460,9 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
             ShortcutHintStrip(
               prefs: prefs,
               hints: [
-                ('Tab / ↵', 'Next Field'),
-                ('Shift+Tab', 'Prev Field'),
-                ('Ctrl+↑/↓', 'Prev/Next Row'),
+                ('Tab / ↵ / Ctrl+→', 'Next Field'),
+                ('Shift+Tab / Ctrl+←', 'Prev Field'),
+                ('↑/↓ / Ctrl+↑/↓', 'Prev/Next Row'),
                 ('↑/↓ (Product)', 'Pick Item'),
                 (AppShortcuts.label(prefs, ShortcutAction.addRow), 'Add Row'),
                 (AppShortcuts.label(prefs, ShortcutAction.save), 'Save Challan'),
@@ -571,18 +578,18 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                                     ),
                                   ),
                                 ),
-                                Expanded(flex: 13, child: _cellField(r.typeCtrl, 'Type')),
+                                Expanded(flex: 13, child: _cellField(r.typeCtrl, 'Type', onRowMove: (d) => moveRowFrom(idx, d))),
                                 if (showMmCol)
                                   Expanded(
                                     flex: 8,
-                                    child: _cellField(r.mmCtrl, 'mm', onChanged: (_) => setState(() {})),
+                                    child: _cellField(r.mmCtrl, 'mm', onChanged: (_) => setState(() {}), onRowMove: (d) => moveRowFrom(idx, d)),
                                   ),
                                 if (showMtrCol)
                                   Expanded(
                                     flex: 8,
-                                    child: _cellField(r.mtrCtrl, 'mtr', onChanged: (_) => setState(() {})),
+                                    child: _cellField(r.mtrCtrl, 'mtr', onChanged: (_) => setState(() {}), onRowMove: (d) => moveRowFrom(idx, d)),
                                   ),
-                                Expanded(flex: 9, child: _cellField(r.qtyCtrl, 'Qty', onChanged: (_) => setState(() {}))),
+                                Expanded(flex: 9, child: _cellField(r.qtyCtrl, 'Qty', onChanged: (_) => setState(() {}), onRowMove: (d) => moveRowFrom(idx, d))),
                                 Expanded(
                                   flex: 13,
                                   child: Row(
@@ -593,6 +600,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                                           'Rate',
                                           readOnly: r.rateLocked,
                                           onChanged: (_) => setState(() {}),
+                                          onRowMove: (d) => moveRowFrom(idx, d),
                                         ),
                                       ),
                                       IconButton(
@@ -663,16 +671,21 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
     );
   }
 
-  Widget _cellField(TextEditingController ctrl, String hint, {bool readOnly = false, ValueChanged<String>? onChanged}) {
+  Widget _cellField(
+    TextEditingController ctrl,
+    String hint, {
+    bool readOnly = false,
+    ValueChanged<String>? onChanged,
+    ValueChanged<int>? onRowMove,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: TextField(
+      child: AppCellTextField(
         controller: ctrl,
+        hintText: hint,
         readOnly: readOnly,
-        textInputAction: TextInputAction.next,
-        onSubmitted: (_) => FocusScope.of(context).nextFocus(),
         onChanged: onChanged,
-        decoration: InputDecoration(hintText: hint),
+        onRowMove: onRowMove,
       ),
     );
   }

@@ -153,7 +153,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         Expanded(
           child: _tab == 1
-              ? const SingleChildScrollView(
+              ? const Padding(
                   padding: EdgeInsets.all(18),
                   child: ShortcutSettingsPanel(),
                 )
