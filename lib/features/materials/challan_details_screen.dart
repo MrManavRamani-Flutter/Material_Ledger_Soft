@@ -121,7 +121,7 @@ class _ChallanDetailsScreenState extends State<ChallanDetailsScreen> {
               child: OutlinedButton.icon(
                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChallanFormScreen(existing: summary))),
                 icon: const Icon(Icons.edit_outlined, size: 16),
-                label: const Text('Edit Challan'),
+                label: ShortcutButtonLabel(text: 'Edit Challan', action: ShortcutAction.exportOrEdit, prefs: prefs),
               ),
             ),
           Padding(
@@ -137,7 +137,7 @@ class _ChallanDetailsScreenState extends State<ChallanDetailsScreen> {
                         prefs: prefs,
                       ),
               icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
-              label: const Text(AppStrings.btnPdfPreview),
+              label: ShortcutButtonLabel(text: AppStrings.btnPdfPreview, action: ShortcutAction.pdfPreview, prefs: prefs),
             ),
           ),
         ],
@@ -255,7 +255,7 @@ class _ChallanDetailsScreenState extends State<ChallanDetailsScreen> {
                 ElevatedButton.icon(
                   onPressed: () => _updatePayment(state, total, cur),
                   icon: const Icon(Icons.payments_rounded, size: 16),
-                  label: const Text('Update Payment'),
+                  label: ShortcutButtonLabel(text: 'Update Payment', action: ShortcutAction.save, prefs: prefs, onAccent: true),
                   style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
                 ),
               ],

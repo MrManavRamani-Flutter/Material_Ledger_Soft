@@ -74,7 +74,7 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
                 inputFormatters: const [UpperCaseTextFormatter()],
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                  hintText: 'Search supplier or product...',
+                  hintText: 'Search supplier or product... (${AppShortcuts.label(prefs, ShortcutAction.search)})',
                   prefixIcon: const Icon(Icons.search_rounded, size: 16),
                   suffixIcon: _searchCtrl.text.isNotEmpty
                       ? IconButton(icon: const Icon(Icons.close_rounded, size: 15), onPressed: () => setState(() => _searchCtrl.clear()))
@@ -96,7 +96,12 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
                 }
               },
               icon: const Icon(Icons.add_rounded, size: 16),
-              label: Text(_tab == 0 ? 'Add Suppliers' : 'Add Supplier Product'),
+              label: ShortcutButtonLabel(
+                text: _tab == 0 ? 'Add Suppliers' : 'Add Supplier Product',
+                action: ShortcutAction.newItem,
+                prefs: prefs,
+                onAccent: true,
+              ),
               style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
             ),
           ],

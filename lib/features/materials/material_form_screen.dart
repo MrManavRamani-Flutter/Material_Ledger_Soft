@@ -161,7 +161,12 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
             child: ElevatedButton.icon(
               onPressed: _saving ? null : () => _save(state),
               icon: const Icon(Icons.save_rounded, size: 16),
-              label: Text(widget.existing == null ? AppStrings.btnSave : AppStrings.btnUpdate),
+              label: ShortcutButtonLabel(
+                text: widget.existing == null ? AppStrings.btnSave : AppStrings.btnUpdate,
+                action: ShortcutAction.save,
+                prefs: prefs,
+                onAccent: true,
+              ),
               style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
             ),
           ),
@@ -340,12 +345,20 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text(AppStrings.btnCancel)),
+                            OutlinedButton(
+                              onPressed: () => Navigator.pop(context),
+                              child: ShortcutButtonLabel(text: AppStrings.btnCancel, action: ShortcutAction.back, prefs: prefs),
+                            ),
                             const SizedBox(width: 10),
                             ElevatedButton.icon(
                               onPressed: _saving ? null : () => _save(state),
                               icon: const Icon(Icons.save_rounded, size: 16),
-                              label: Text(widget.existing == null ? AppStrings.btnSave : AppStrings.btnUpdate),
+                              label: ShortcutButtonLabel(
+                                text: widget.existing == null ? AppStrings.btnSave : AppStrings.btnUpdate,
+                                action: ShortcutAction.save,
+                                prefs: prefs,
+                                onAccent: true,
+                              ),
                               style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
                             ),
                           ],

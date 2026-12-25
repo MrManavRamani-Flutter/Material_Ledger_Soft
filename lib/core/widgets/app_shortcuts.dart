@@ -345,6 +345,79 @@ abstract final class AppShortcuts {
   }
 }
 
+/// Reusable pill badge that highlights a live keyboard shortcut on buttons/toolbars.
+class ShortcutKeyBadge extends StatelessWidget {
+  final AppPreferences prefs;
+  final ShortcutAction action;
+  final bool onAccent;
+
+  const ShortcutKeyBadge({
+    super.key,
+    required this.prefs,
+    required this.action,
+    this.onAccent = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = AppTheme.parseColor(prefs.accentColorHex);
+    final label = AppShortcuts.label(prefs, action);
+    final fg = onAccent ? AppTheme.contrastText(accent) : accent;
+    final bg = onAccent
+        ? AppTheme.contrastText(accent).withValues(alpha: 0.18)
+        : accent.withValues(alpha: 0.12);
+    final border = onAccent
+        ? AppTheme.contrastText(accent).withValues(alpha: 0.35)
+        : accent.withValues(alpha: 0.35);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: border, width: 0.8),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+          color: fg,
+          letterSpacing: 0.2,
+        ),
+      ),
+    );
+  }
+}
+
+/// Button label that displays the action text alongside its highlighted shortcut badge.
+class ShortcutButtonLabel extends StatelessWidget {
+  final String text;
+  final ShortcutAction action;
+  final AppPreferences prefs;
+  final bool onAccent;
+
+  const ShortcutButtonLabel({
+    super.key,
+    required this.text,
+    required this.action,
+    required this.prefs,
+    this.onAccent = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(text),
+        const SizedBox(width: 6),
+        ShortcutKeyBadge(prefs: prefs, action: action, onAccent: onAccent),
+      ],
+    );
+  }
+}
+
 /// Wraps a screen with keyboard shortcuts without interfering with text input.
 class AppShortcutScope extends StatelessWidget {
   final Map<ShortcutActivator, VoidCallback> bindings;

@@ -249,18 +249,23 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                     children: [
                       if (!_isEdit)
                         OutlinedButton.icon(
-                          onPressed: () => setState(() => _rows.add(_SupplierDraftRow())),
+                          onPressed: addRow,
                           icon: const Icon(Icons.add_rounded, size: 16),
-                          label: const Text('Add Row'),
+                          label: ShortcutButtonLabel(text: 'Add Row', action: ShortcutAction.addRow, prefs: prefs),
                         ),
                       OutlinedButton(
                         onPressed: () => Navigator.pop(context, false),
-                        child: const Text(AppStrings.btnCancel),
+                        child: ShortcutButtonLabel(text: AppStrings.btnCancel, action: ShortcutAction.back, prefs: prefs),
                       ),
                       ElevatedButton.icon(
                         onPressed: _saving ? null : () => _isEdit ? _saveEdit(state) : _saveBatch(state),
                         icon: const Icon(Icons.save_rounded, size: 16),
-                        label: Text(_isEdit ? AppStrings.btnUpdate : AppStrings.btnSaveAll),
+                        label: ShortcutButtonLabel(
+                          text: _isEdit ? AppStrings.btnUpdate : AppStrings.btnSaveAll,
+                          action: ShortcutAction.save,
+                          prefs: prefs,
+                          onAccent: true,
+                        ),
                         style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
                       ),
                     ],

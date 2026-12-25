@@ -170,7 +170,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                 child: ElevatedButton.icon(
                   onPressed: _busy ? null : () => _export(state),
                   icon: const Icon(Icons.download_rounded, size: 18),
-                  label: const Text(AppStrings.btnCreateBackup),
+                  label: ShortcutButtonLabel(text: AppStrings.btnCreateBackup, action: ShortcutAction.save, prefs: prefs, onAccent: true),
                   style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
                 ),
               );
@@ -185,7 +185,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                     OutlinedButton.icon(
                       onPressed: _busy ? null : () => _pickFile(state),
                       icon: const Icon(Icons.upload_file_rounded, size: 18),
-                      label: const Text(AppStrings.btnChooseRestore),
+                      label: ShortcutButtonLabel(text: AppStrings.btnChooseRestore, action: ShortcutAction.openFile, prefs: prefs),
                     ),
                     if (_preview != null) ...[
                       const SizedBox(height: 10),

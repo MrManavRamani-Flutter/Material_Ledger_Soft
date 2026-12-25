@@ -331,12 +331,17 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                       if (!widget.isEmbeddedTab)
                         OutlinedButton(
                           onPressed: () => Navigator.pop(context, false),
-                          child: const Text(AppStrings.btnCancel),
+                          child: ShortcutButtonLabel(text: AppStrings.btnCancel, action: ShortcutAction.back, prefs: prefs),
                         ),
                       ElevatedButton.icon(
                         onPressed: _saving ? null : () => _save(state),
                         icon: Icon(_isEdit ? Icons.save_as_rounded : Icons.save_rounded, size: 16),
-                        label: Text(_isEdit ? '${AppStrings.btnUpdate} Challan' : '${AppStrings.btnSave} Challan'),
+                        label: ShortcutButtonLabel(
+                          text: _isEdit ? '${AppStrings.btnUpdate} Challan' : '${AppStrings.btnSave} Challan',
+                          action: ShortcutAction.save,
+                          prefs: prefs,
+                          onAccent: true,
+                        ),
                         style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
                       ),
                     ],
@@ -455,7 +460,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                           ElevatedButton.icon(
                             onPressed: addRow,
                             icon: const Icon(Icons.add_rounded, size: 16),
-                            label: const Text('Add Item Row (Ctrl+N)'),
+                            label: ShortcutButtonLabel(text: 'Add Item Row', action: ShortcutAction.addRow, prefs: prefs),
                           ),
                         ],
                       ),

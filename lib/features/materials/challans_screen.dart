@@ -248,7 +248,7 @@ class _ChallansScreenState extends State<ChallansScreen> {
                           inputFormatters: const [UpperCaseTextFormatter()],
                           onChanged: (_) => setState(() => _page = 1),
                           decoration: InputDecoration(
-                            hintText: 'Search Challan, Supplier, Item...',
+                            hintText: 'Search Challan, Supplier... (${AppShortcuts.label(prefs, ShortcutAction.search)})',
                             prefixIcon: const Icon(Icons.search_rounded, size: 16),
                             suffixIcon: _searchCtrl.text.isNotEmpty
                                 ? IconButton(
@@ -265,7 +265,7 @@ class _ChallansScreenState extends State<ChallansScreen> {
                       ElevatedButton.icon(
                         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChallanFormScreen())),
                         icon: const Icon(Icons.add_rounded, size: 16),
-                        label: const Text('Add Challan'),
+                        label: ShortcutButtonLabel(text: 'Add Challan', action: ShortcutAction.newItem, prefs: prefs, onAccent: true),
                         style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
                       ),
                       OutlinedButton.icon(
@@ -279,12 +279,12 @@ class _ChallansScreenState extends State<ChallansScreen> {
                                   prefs: prefs,
                                 ),
                         icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
-                        label: const Text(AppStrings.btnPdfPreview),
+                        label: ShortcutButtonLabel(text: AppStrings.btnPdfPreview, action: ShortcutAction.pdfPreview, prefs: prefs),
                       ),
                       OutlinedButton.icon(
                         onPressed: list.isEmpty ? null : () => _exportExcel(list),
                         icon: const Icon(Icons.table_view_rounded, size: 16),
-                        label: const Text(AppStrings.btnExportExcel),
+                        label: ShortcutButtonLabel(text: AppStrings.btnExportExcel, action: ShortcutAction.exportOrEdit, prefs: prefs),
                       ),
                       OutlinedButton.icon(
                         onPressed: () => setState(() => _showFilters = !_showFilters),

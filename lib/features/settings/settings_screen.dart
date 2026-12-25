@@ -24,6 +24,7 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  int _tab = 0; // 0 = Theme & Business, 1 = Keyboard Shortcuts
   late TextEditingController _companyCtrl;
   late TextEditingController _addressCtrl;
   late TextEditingController _phoneCtrl;
@@ -111,37 +112,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
           icon: Icons.palette_rounded,
           prefs: prefs,
           actions: [
-            OutlinedButton.icon(
-              onPressed: () async {
-                final ok = await AppConfirmDialog.show(
-                  context,
-                  title: 'Reset to Defaults?',
-                  message: 'This will restore the default Midnight Slate theme, Indigo accent, 95% font scale, and default branding.',
-                  confirmLabel: AppStrings.btnResetDefaults,
-                  confirmColor: AppTheme.amberGold,
-                  icon: Icons.restart_alt_rounded,
-                  prefs: prefs,
-                );
-                if (!ok) return;
-                const def = AppPreferences();
-                _syncControllersFrom(def);
-                await state.updatePreferences(def);
-                if (context.mounted) AppSnackBar.showSuccess(context, message: AppStrings.msgSettingsSaved);
-              },
-              icon: const Icon(Icons.restart_alt_rounded, size: 16),
-              label: const Text(AppStrings.btnResetDefaults),
-            ),
-            const SizedBox(width: 10),
-            ElevatedButton.icon(
-              onPressed: () => _saveSettings(state, prefs),
-              icon: const Icon(Icons.save_rounded, size: 16),
-              label: const Text(AppStrings.btnSave),
-              style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
-            ),
+            if (_tab == 0) ...[
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final ok = await AppConfirmDialog.show(
+                    context,
+                    title: 'Reset to Defaults?',
+                    message: 'This will restore the default Midnight Slate theme, Indigo accent, 95% font scale, and default branding.',
+                    confirmLabel: AppStrings.btnResetDefaults,
+                    confirmColor: AppTheme.amberGold,
+                    icon: Icons.restart_alt_rounded,
+                    prefs: prefs,
+                  );
+                  if (!ok) return;
+                  const def = AppPreferences();
+                  _syncControllersFrom(def);
+                  await state.updatePreferences(def);
+                  if (context.mounted) AppSnackBar.showSuccess(context, message: AppStrings.msgSettingsSaved);
+                },
+                icon: const Icon(Icons.restart_alt_rounded, size: 16),
+                label: const Text(AppStrings.btnResetDefaults),
+              ),
+              const SizedBox(width: 10),
+              ElevatedButton.icon(
+                onPressed: () => _saveSettings(state, prefs),
+                icon: const Icon(Icons.save_rounded, size: 16),
+                label: ShortcutButtonLabel(text: AppStrings.btnSave, action: ShortcutAction.save, prefs: prefs, onAccent: true),
+                style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
+              ),
+            ],
           ],
+          bottom: SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(value: 0, icon: Icon(Icons.palette_outlined, size: 16), label: Text('Theme & Business')),
+              ButtonSegment(value: 1, icon: Icon(Icons.keyboard_rounded, size: 16), label: Text('Keyboard Shortcuts')),
+            ],
+            selected: {_tab},
+            onSelectionChanged: (sel) => setState(() => _tab = sel.first),
+          ),
         ),
         Expanded(
-          child: LayoutBuilder(
+          child: _tab == 1
+              ? const SingleChildScrollView(
+                  padding: EdgeInsets.all(18),
+                  child: ShortcutSettingsPanel(),
+                )
+              : LayoutBuilder(
             builder: (ctx, constraints) {
               final narrow = constraints.maxWidth < 900;
               final leftPanel = _panel(
@@ -345,8 +361,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           Expanded(child: rightPanel),
                         ],
                       ),
-                    const SizedBox(height: 16),
-                    const ShortcutSettingsPanel(),
                   ],
                 ),
               );

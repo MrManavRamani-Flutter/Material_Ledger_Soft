@@ -82,7 +82,7 @@ class SupplierProductsScreen extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SupplierFormScreen(existing: currentSup))),
               icon: const Icon(Icons.edit_outlined, size: 16),
-              label: const Text('Edit Supplier'),
+              label: ShortcutButtonLabel(text: 'Edit Supplier', action: ShortcutAction.exportOrEdit, prefs: prefs),
             ),
           ),
           if (supItems.isNotEmpty)
@@ -97,7 +97,7 @@ class SupplierProductsScreen extends StatelessWidget {
                   prefs: prefs,
                 ),
                 icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
-                label: const Text(AppStrings.btnPdfPreview),
+                label: ShortcutButtonLabel(text: AppStrings.btnPdfPreview, action: ShortcutAction.pdfPreview, prefs: prefs),
               ),
             ),
           Padding(
@@ -108,7 +108,7 @@ class SupplierProductsScreen extends StatelessWidget {
                 MaterialPageRoute(builder: (_) => SupplierProductBatchScreen(lockedSupplier: currentSup.name)),
               ),
               icon: const Icon(Icons.add_rounded, size: 16),
-              label: const Text('Add Products'),
+              label: ShortcutButtonLabel(text: 'Add Products', action: ShortcutAction.newItem, prefs: prefs, onAccent: true),
               style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
             ),
           ),

@@ -193,7 +193,12 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
             child: ElevatedButton.icon(
               onPressed: _saving ? null : () => _saveAll(state),
               icon: const Icon(Icons.save_rounded, size: 16),
-              label: Text('${AppStrings.btnSaveAll} (₹${grandTotal.toStringAsFixed(2)})'),
+              label: ShortcutButtonLabel(
+                text: '${AppStrings.btnSaveAll} (₹${grandTotal.toStringAsFixed(2)})',
+                action: ShortcutAction.save,
+                prefs: prefs,
+                onAccent: true,
+              ),
               style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
             ),
           ),
@@ -256,7 +261,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                 ElevatedButton.icon(
                   onPressed: addRow,
                   icon: const Icon(Icons.add_rounded, size: 16),
-                  label: const Text('Add Row (Ctrl+N)'),
+                  label: ShortcutButtonLabel(text: 'Add Row', action: ShortcutAction.addRow, prefs: prefs),
                 ),
               ],
             ),
