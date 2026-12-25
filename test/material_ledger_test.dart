@@ -187,5 +187,10 @@ void main() {
     await state.initialize();
     expect(state.supplierPrimaryCategory('BHAGWATI JARI'), AppStrings.catThread);
     expect(state.supplierPrimaryCategory('Khushi Fashion'), AppStrings.catSequence);
+
+    // Verify all suppliers and products are normalized to UPPERCASE
+    expect(state.suppliers.every((s) => s.name == s.name.toUpperCase()), isTrue);
+    expect(state.products.every((p) => p.name == p.name.toUpperCase()), isTrue);
+    expect(state.items.every((m) => m.supplierName == m.supplierName.toUpperCase() && m.productName == m.productName.toUpperCase()), isTrue);
   });
 }

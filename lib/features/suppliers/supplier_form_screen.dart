@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/uppercase_text_formatter.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_dropdown.dart';
 import '../../core/widgets/app_shortcuts.dart';
@@ -308,7 +309,15 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                       spacing: 14,
                       runSpacing: 14,
                       children: [
-                        SizedBox(width: fieldW, child: AppTextField(label: 'Supplier / Party Name *', controller: _nameCtrl, prefs: prefs)),
+                        SizedBox(
+                          width: fieldW,
+                          child: AppTextField(
+                            label: 'Supplier / Party Name *',
+                            controller: _nameCtrl,
+                            prefs: prefs,
+                            inputFormatters: const [UpperCaseTextFormatter()],
+                          ),
+                        ),
                         SizedBox(
                           width: fieldW,
                           child: AppDropdown<String>(
@@ -434,7 +443,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                   child: Row(
                     children: [
                       SizedBox(width: 34, child: Text('${idx + 1}', style: TextStyle(color: AppTheme.textSecondary(context, prefs), fontWeight: FontWeight.bold))),
-                      Expanded(flex: 22, child: _cell(r.nameCtrl, 'e.g. Khushi Fashion', focusNode: r.nameFocus)),
+                      Expanded(flex: 22, child: _cell(r.nameCtrl, 'e.g. KHUSHI FASHION', focusNode: r.nameFocus, upperCase: true)),
                       Expanded(
                         flex: 14,
                         child: Padding(
@@ -476,8 +485,14 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
     );
   }
 
-  Widget _cell(TextEditingController ctrl, String hint, {FocusNode? focusNode}) => Padding(
+  Widget _cell(TextEditingController ctrl, String hint, {FocusNode? focusNode, bool upperCase = false}) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 5),
-        child: TextField(controller: ctrl, focusNode: focusNode, decoration: InputDecoration(hintText: hint)),
+        child: TextField(
+          controller: ctrl,
+          focusNode: focusNode,
+          textCapitalization: upperCase ? TextCapitalization.characters : TextCapitalization.none,
+          inputFormatters: upperCase ? const [UpperCaseTextFormatter()] : null,
+          decoration: InputDecoration(hintText: hint),
+        ),
       );
 }

@@ -52,7 +52,7 @@ class MaterialProduct {
   Map<String, dynamic> toMap() {
     return {
       if (id != null) ProductCols.id: id,
-      ProductCols.name: name.trim(),
+      ProductCols.name: name.trim().toUpperCase(),
       ProductCols.category: MaterialEntry.normalizeCategory(category),
       ProductCols.defaultRate: defaultRate,
       ProductCols.unit: unit.trim().isEmpty ? 'pcs' : unit.trim(),
@@ -66,7 +66,7 @@ class MaterialProduct {
   factory MaterialProduct.fromMap(Map<String, dynamic> map) {
     return MaterialProduct(
       id: (map[ProductCols.id] as num?)?.toInt(),
-      name: (map[ProductCols.name] ?? '').toString().trim(),
+      name: (map[ProductCols.name] ?? '').toString().trim().toUpperCase(),
       category: MaterialEntry.normalizeCategory((map[ProductCols.category] ?? '').toString()),
       defaultRate: (map[ProductCols.defaultRate] as num?)?.toDouble() ?? 0.0,
       unit: (map[ProductCols.unit] ?? 'pcs').toString().trim(),

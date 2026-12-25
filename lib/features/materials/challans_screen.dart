@@ -9,6 +9,7 @@ import '../../core/constants/app_strings.dart';
 import '../../core/export/material_pdf_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_parse_utils.dart';
+import '../../core/utils/uppercase_text_formatter.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_dropdown.dart';
 import '../../core/widgets/app_pagination_bar.dart';
@@ -241,6 +242,8 @@ class _ChallansScreenState extends State<ChallansScreen> {
                         child: TextField(
                           controller: _searchCtrl,
                           focusNode: _searchFocus,
+                          textCapitalization: TextCapitalization.characters,
+                          inputFormatters: const [UpperCaseTextFormatter()],
                           onChanged: (_) => setState(() => _page = 1),
                           decoration: InputDecoration(
                             hintText: 'Search Challan, Supplier, Item...',

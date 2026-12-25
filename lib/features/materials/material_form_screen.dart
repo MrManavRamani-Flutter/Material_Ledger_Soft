@@ -6,6 +6,7 @@ import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/category_specs.dart';
 import '../../core/utils/date_parse_utils.dart';
+import '../../core/utils/uppercase_text_formatter.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_dropdown.dart';
 import '../../core/widgets/app_shortcuts.dart';
@@ -249,7 +250,15 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
                     spacing: 12,
                     runSpacing: 12,
                     children: [
-                      SizedBox(width: 340, child: AppTextField(label: AppStrings.colProduct, controller: _productCtrl, prefs: prefs)),
+                      SizedBox(
+                        width: 340,
+                        child: AppTextField(
+                          label: AppStrings.colProduct,
+                          controller: _productCtrl,
+                          prefs: prefs,
+                          inputFormatters: const [UpperCaseTextFormatter()],
+                        ),
+                      ),
                       SizedBox(width: 220, child: AppTextField(label: 'Type / Color', controller: _itemTypeCtrl, prefs: prefs)),
                       if (CategorySpecs.usesMm(_category))
                         SizedBox(width: 120, child: AppTextField(label: 'MM', controller: _mmCtrl, prefs: prefs, keyboardType: const TextInputType.numberWithOptions(decimal: true))),

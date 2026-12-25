@@ -6,6 +6,7 @@ import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/category_specs.dart';
 import '../../core/utils/date_parse_utils.dart';
+import '../../core/utils/uppercase_text_formatter.dart';
 import '../../core/widgets/app_dropdown.dart';
 import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
@@ -333,6 +334,8 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                               return TextField(
                                 controller: ctrl,
                                 focusNode: fn,
+                                textCapitalization: TextCapitalization.characters,
+                                inputFormatters: const [UpperCaseTextFormatter()],
                                 onChanged: (v) => r.productCtrl.text = v,
                                 onSubmitted: (_) => onSubmit(),
                                 decoration: InputDecoration(

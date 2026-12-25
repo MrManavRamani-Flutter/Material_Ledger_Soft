@@ -36,9 +36,9 @@ class SupplierProductModel {
   Map<String, dynamic> toMap() {
     return {
       if (id != null) SupplierProductCols.id: id,
-      SupplierProductCols.supplierName: supplierName.trim(),
+      SupplierProductCols.supplierName: supplierName.trim().toUpperCase(),
       SupplierProductCols.productId: productId,
-      SupplierProductCols.productName: productName.trim(),
+      SupplierProductCols.productName: productName.trim().toUpperCase(),
       SupplierProductCols.category: MaterialEntry.normalizeCategory(category),
       SupplierProductCols.rate: rate,
       SupplierProductCols.mtr: mtr,
@@ -54,9 +54,9 @@ class SupplierProductModel {
   factory SupplierProductModel.fromMap(Map<String, dynamic> map) {
     return SupplierProductModel(
       id: (map[SupplierProductCols.id] as num?)?.toInt(),
-      supplierName: (map[SupplierProductCols.supplierName] ?? '').toString().trim(),
+      supplierName: (map[SupplierProductCols.supplierName] ?? '').toString().trim().toUpperCase(),
       productId: (map[SupplierProductCols.productId] as num?)?.toInt(),
-      productName: (map[SupplierProductCols.productName] ?? '').toString().trim(),
+      productName: (map[SupplierProductCols.productName] ?? '').toString().trim().toUpperCase(),
       category: MaterialEntry.normalizeCategory((map[SupplierProductCols.category] ?? '').toString()),
       rate: (map[SupplierProductCols.rate] as num?)?.toDouble() ?? 0.0,
       mtr: (map[SupplierProductCols.mtr] as num?)?.toDouble() ?? 0.0,

@@ -51,7 +51,7 @@ class SupplierModel {
   Map<String, dynamic> toMap() {
     return {
       if (id != null) SupplierCols.id: id,
-      SupplierCols.name: name.trim(),
+      SupplierCols.name: name.trim().toUpperCase(),
       SupplierCols.defaultCategory: defaultCategory.trim(),
       SupplierCols.phone: phone.trim(),
       SupplierCols.city: city.trim(),
@@ -65,7 +65,7 @@ class SupplierModel {
   factory SupplierModel.fromMap(Map<String, dynamic> map) {
     return SupplierModel(
       id: (map[SupplierCols.id] as num?)?.toInt(),
-      name: (map[SupplierCols.name] ?? '').toString().trim(),
+      name: (map[SupplierCols.name] ?? '').toString().trim().toUpperCase(),
       defaultCategory: (map[SupplierCols.defaultCategory] ?? '').toString().trim(),
       phone: (map[SupplierCols.phone] ?? '').toString().trim(),
       city: (map[SupplierCols.city] ?? '').toString().trim(),

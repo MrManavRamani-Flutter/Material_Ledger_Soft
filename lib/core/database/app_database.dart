@@ -157,6 +157,19 @@ class AppDatabase {
         ${TrashCols.deletedAt} TEXT NOT NULL
       )
     ''');
+
+    await db.execute(
+      'UPDATE OR IGNORE ${DbTables.suppliers} SET ${SupplierCols.name} = UPPER(TRIM(${SupplierCols.name})) WHERE ${SupplierCols.name} != UPPER(TRIM(${SupplierCols.name}))',
+    );
+    await db.execute(
+      'UPDATE OR IGNORE ${DbTables.materialProducts} SET ${ProductCols.name} = UPPER(TRIM(${ProductCols.name})) WHERE ${ProductCols.name} != UPPER(TRIM(${ProductCols.name}))',
+    );
+    await db.execute(
+      'UPDATE ${DbTables.supplierProducts} SET ${SupplierProductCols.supplierName} = UPPER(TRIM(${SupplierProductCols.supplierName})), ${SupplierProductCols.productName} = UPPER(TRIM(${SupplierProductCols.productName}))',
+    );
+    await db.execute(
+      'UPDATE ${DbTables.materialItems} SET ${MaterialCols.supplierName} = UPPER(TRIM(${MaterialCols.supplierName})), ${MaterialCols.productName} = UPPER(TRIM(${MaterialCols.productName}))',
+    );
   }
 
   Future<bool> seedRealDataIfEmpty(Future<void> Function(String json) restoreFn) async {

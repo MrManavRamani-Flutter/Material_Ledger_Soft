@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/category_specs.dart';
+import '../../core/utils/uppercase_text_formatter.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_dropdown.dart';
 import '../../core/widgets/app_shortcuts.dart';
@@ -387,7 +388,7 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
                                     style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textSecondary(context, prefs)),
                                   ),
                                 ),
-                                Expanded(flex: 38, child: _tf(r.nameCtrl, 'Product Name *', focusNode: r.nameFocus)),
+                                Expanded(flex: 38, child: _tf(r.nameCtrl, 'Product Name *', focusNode: r.nameFocus, upperCase: true)),
                                 Expanded(flex: 16, child: _tf(r.rateCtrl, 'Fixed Rate (₹)')),
                                 Expanded(flex: 14, child: _tf(r.unitCtrl, 'Unit')),
                                 if (showMm) Expanded(flex: 10, child: _tf(r.mmCtrl, 'MM')),
@@ -416,8 +417,14 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
     );
   }
 
-  Widget _tf(TextEditingController c, String hint, {FocusNode? focusNode}) => Padding(
+  Widget _tf(TextEditingController c, String hint, {FocusNode? focusNode, bool upperCase = false}) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 5),
-        child: TextField(controller: c, focusNode: focusNode, decoration: InputDecoration(hintText: hint)),
+        child: TextField(
+          controller: c,
+          focusNode: focusNode,
+          textCapitalization: upperCase ? TextCapitalization.characters : TextCapitalization.none,
+          inputFormatters: upperCase ? const [UpperCaseTextFormatter()] : null,
+          decoration: InputDecoration(hintText: hint),
+        ),
       );
 }
