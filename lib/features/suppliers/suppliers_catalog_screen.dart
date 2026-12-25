@@ -201,10 +201,9 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
           Text(s.gstNo.isEmpty ? '-' : s.gstNo),
           Text('₹${NumberFormat('#,##,##0.00').format(paid)}', style: const TextStyle(color: AppTheme.successGreen)),
           Text('₹${NumberFormat('#,##,##0.00').format(due)}', style: const TextStyle(color: AppTheme.dangerRed, fontWeight: FontWeight.bold)),
-          Wrap(
-            spacing: 2,
-            runSpacing: 2,
-            alignment: WrapAlignment.center,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               IconButton(
                 tooltip: 'Manage Products',
@@ -304,10 +303,9 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
           if (showMm) Text(CategorySpecs.usesMm(sp.category) && sp.mm > 0 ? '${sp.mm}' : '-'),
           if (showMtr) Text(CategorySpecs.usesMtr(sp.category) && sp.mtr > 0 ? '${sp.mtr}' : '-'),
           Text('₹${sp.rate.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
-          Wrap(
-            spacing: 2,
-            runSpacing: 2,
-            alignment: WrapAlignment.center,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               IconButton(
                 tooltip: 'Edit Product',

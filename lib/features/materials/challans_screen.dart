@@ -477,14 +477,14 @@ class _ChallansScreenState extends State<ChallansScreen> {
                         ExcelColumn(label: '#', flex: 4, align: TextAlign.center),
                         ExcelColumn(label: AppStrings.colDate, flex: 9),
                         ExcelColumn(label: AppStrings.colChallan, flex: 8),
-                        ExcelColumn(label: AppStrings.colSupplier, flex: 14),
+                        ExcelColumn(label: AppStrings.colSupplier, flex: 13),
                         ExcelColumn(label: AppStrings.colCategory, flex: 8),
-                        ExcelColumn(label: 'Items & Products', flex: 18),
+                        ExcelColumn(label: 'Items & Products', flex: 17),
                         ExcelColumn(label: AppStrings.colAmount, flex: 9, align: TextAlign.right),
                         ExcelColumn(label: AppStrings.colPaid, flex: 8, align: TextAlign.right),
                         ExcelColumn(label: AppStrings.colDue, flex: 8, align: TextAlign.right),
                         ExcelColumn(label: AppStrings.colStatus, flex: 6, align: TextAlign.center),
-                        ExcelColumn(label: AppStrings.colAction, flex: 8, align: TextAlign.center),
+                        ExcelColumn(label: AppStrings.colAction, flex: 10, align: TextAlign.center),
                       ],
                       rows: [
                         for (int idx = 0; idx < paged.length; idx++)
@@ -510,10 +510,9 @@ class _ChallansScreenState extends State<ChallansScreen> {
                           Text('$cur${fmt.format(ch.paidAmount)}', style: const TextStyle(color: AppTheme.successGreen)),
                           Text('$cur${fmt.format(ch.remainingAmount)}', style: const TextStyle(color: AppTheme.dangerRed)),
                           AppStatusBadge(status: ch.status, prefs: prefs),
-                          Wrap(
-                            spacing: 2,
-                            runSpacing: 2,
-                            alignment: WrapAlignment.center,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               IconButton(
                                 tooltip: 'Update Challan',
@@ -644,10 +643,9 @@ class _ChallansScreenState extends State<ChallansScreen> {
               Text('$cur${m.paidAmount.toStringAsFixed(0)}', style: const TextStyle(color: AppTheme.successGreen)),
               Text('$cur${m.remainingAmount.toStringAsFixed(0)}', style: const TextStyle(color: AppTheme.dangerRed)),
               AppStatusBadge(status: m.paymentStatus, prefs: prefs),
-              Wrap(
-                spacing: 2,
-                runSpacing: 2,
-                alignment: WrapAlignment.center,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   IconButton(
                     tooltip: 'Edit Item',
