@@ -617,68 +617,105 @@ class _ChallansScreenState extends State<ChallansScreen> {
         ExcelColumn(label: AppStrings.colStatus, flex: 6, align: TextAlign.center),
         ExcelColumn(label: AppStrings.colAction, flex: 7, align: TextAlign.center),
       ],
-      rows: [
-        for (int idx = 0; idx < items.length; idx++)
-          () {
-            final m = items[idx];
-            final prev = idx > 0 ? items[idx - 1] : null;
-            final grouped = prev != null &&
-                m.challanNo.trim().isNotEmpty &&
-                DateParseUtils.dateOnly(prev.date) == DateParseUtils.dateOnly(m.date) &&
-                prev.challanNo.trim().toLowerCase() == m.challanNo.trim().toLowerCase() &&
-                prev.supplierName.trim().toLowerCase() == m.supplierName.trim().toLowerCase() &&
-                prev.category.trim().toLowerCase() == m.category.trim().toLowerCase();
-            return [
-              Text('${startIdx + idx + 1}', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textSecondary(context, prefs))),
-              Text(grouped ? '' : DateParseUtils.formatDmy(m.date)),
-              grouped
-                  ? Text('↳', style: TextStyle(color: AppTheme.textSecondary(context, prefs)))
-                  : Text('#${m.challanNo.isEmpty ? "-" : m.challanNo}', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
-              Text(grouped ? '' : m.supplierName, style: const TextStyle(fontWeight: FontWeight.w600)),
-              Text(grouped ? '' : m.category),
-              Text(m.productName, style: const TextStyle(fontWeight: FontWeight.w600)),
-              Text('${m.qty}'),
-              Text('$cur${m.rate.toStringAsFixed(0)}'),
-              Text('$cur${m.amount.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold)),
-              Text('$cur${m.paidAmount.toStringAsFixed(0)}', style: const TextStyle(color: AppTheme.successGreen)),
-              Text('$cur${m.remainingAmount.toStringAsFixed(0)}', style: const TextStyle(color: AppTheme.dangerRed)),
-              AppStatusBadge(status: m.paymentStatus, prefs: prefs),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  IconButton(
-                    tooltip: 'Edit Item',
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                    icon: const Icon(Icons.edit_outlined, size: 15),
-                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MaterialFormScreen(existing: m))),
-                  ),
-                  IconButton(
-                    tooltip: 'Delete Item',
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                    icon: const Icon(Icons.delete_outline, size: 15, color: AppTheme.dangerRed),
-                    onPressed: () async {
-                      final ok = await AppConfirmDialog.show(
-                        context,
-                        title: 'Delete Material?',
-                        message: 'Move "${m.productName}" to Trash?',
-                        confirmLabel: 'Delete',
-                        confirmColor: AppTheme.dangerRed,
-                        icon: Icons.delete_outline_rounded,
-                        prefs: prefs,
-                      );
-                      if (!ok || !context.mounted) return;
-                      await state.deleteMaterial(m);
-                      if (context.mounted) AppSnackBar.showInfo(context, message: AppStrings.msgDeleted);
-                    },
-                  ),
-                ],
-              ),
-            ];
-          }(),
-      ],
+      rows: () {
+        bool sameChallan(dynamic a, dynamic b) {
+          final ch = b.challanNo.trim().toLowerCase();
+          if (ch.isEmpty) return false;
+          return DateParseUtils.dateOnly(a.date) == DateParseUtils.dateOnly(b.date) &&
+              a.challanNo.trim().toLowerCase() == ch &&
+              a.supplierName.trim().toLowerCase() == b.supplierName.trim().toLowerCase() &&
+              a.category.trim().toLowerCase() == b.category.trim().toLowerCase();
+        }
+
+        final out = <List<Widget>>[];
+        final groupBuf = <dynamic>[];
+
+        for (int idx = 0; idx < items.length; idx++) {
+          final m = items[idx];
+          final grouped = idx > 0 && sameChallan(items[idx - 1], m);
+          groupBuf.add(m);
+
+          out.add([
+            Text('${startIdx + idx + 1}', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textSecondary(context, prefs))),
+            Text(grouped ? '' : DateParseUtils.formatDmy(m.date)),
+            grouped
+                ? Text('↳', style: TextStyle(color: AppTheme.textSecondary(context, prefs)))
+                : Text('#${m.challanNo.isEmpty ? "-" : m.challanNo}', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),
+            Text(grouped ? '' : m.supplierName, style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text(grouped ? '' : m.category),
+            Text(m.productName, style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text('${m.qty}'),
+            Text('$cur${m.rate.toStringAsFixed(0)}'),
+            Text('$cur${m.amount.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text('$cur${m.paidAmount.toStringAsFixed(0)}', style: const TextStyle(color: AppTheme.successGreen)),
+            Text('$cur${m.remainingAmount.toStringAsFixed(0)}', style: const TextStyle(color: AppTheme.dangerRed)),
+            AppStatusBadge(status: m.paymentStatus, prefs: prefs),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  tooltip: 'Edit Item',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                  icon: const Icon(Icons.edit_outlined, size: 15),
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MaterialFormScreen(existing: m))),
+                ),
+                IconButton(
+                  tooltip: 'Delete Item',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                  icon: const Icon(Icons.delete_outline, size: 15, color: AppTheme.dangerRed),
+                  onPressed: () async {
+                    final ok = await AppConfirmDialog.show(
+                      context,
+                      title: 'Delete Material?',
+                      message: 'Move "${m.productName}" to Trash?',
+                      confirmLabel: 'Delete',
+                      confirmColor: AppTheme.dangerRed,
+                      icon: Icons.delete_outline_rounded,
+                      prefs: prefs,
+                    );
+                    if (!ok || !context.mounted) return;
+                    await state.deleteMaterial(m);
+                    if (context.mounted) AppSnackBar.showInfo(context, message: AppStrings.msgDeleted);
+                  },
+                ),
+              ],
+            ),
+          ]);
+
+          final isGroupEnd = idx == items.length - 1 || !sameChallan(m, items[idx + 1]);
+          if (isGroupEnd) {
+            final gQty = groupBuf.fold<double>(0.0, (s, x) => s + (x.qty as num).toDouble());
+            final gAmt = groupBuf.fold<double>(0.0, (s, x) => s + (x.amount as num).toDouble());
+            final gPaid = groupBuf.fold<double>(0.0, (s, x) => s + (x.paidAmount as num).toDouble());
+            final gDue = (gAmt - gPaid).clamp(0.0, double.infinity);
+            final gStatus = gDue <= 0
+                ? AppStrings.statusPaid
+                : (gPaid > 0 ? AppStrings.statusPartial : AppStrings.statusUnpaid);
+            final chLabel = m.challanNo.trim().isEmpty ? '-' : '#${m.challanNo}';
+
+            out.add([
+              const SizedBox.shrink(),
+              Text('Subtotal', style: TextStyle(fontWeight: FontWeight.w800, color: accent)),
+              Text(chLabel, style: TextStyle(fontWeight: FontWeight.w800, color: accent)),
+              Text(m.supplierName, style: TextStyle(fontWeight: FontWeight.w700, color: accent)),
+              Text('${groupBuf.length} item(s)', style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.textSecondary(context, prefs))),
+              Text('Challan Wise Total', style: TextStyle(fontWeight: FontWeight.w700, color: accent)),
+              Text(gQty.toStringAsFixed(gQty == gQty.roundToDouble() ? 0 : 1), style: TextStyle(fontWeight: FontWeight.w800, color: accent)),
+              Text('-', style: TextStyle(color: AppTheme.textSecondary(context, prefs))),
+              Text('$cur${gAmt.toStringAsFixed(0)}', style: TextStyle(fontWeight: FontWeight.w800, color: accent)),
+              Text('$cur${gPaid.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.w800, color: AppTheme.successGreen)),
+              Text('$cur${gDue.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.w800, color: AppTheme.dangerRed)),
+              AppStatusBadge(status: gStatus, prefs: prefs),
+              const SizedBox.shrink(),
+            ]);
+            groupBuf.clear();
+          }
+        }
+        return out;
+      }(),
     );
   }
 
