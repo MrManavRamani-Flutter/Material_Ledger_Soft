@@ -81,25 +81,9 @@ class _MainShellState extends State<_MainShell> {
     ];
 
     NavigationRailDestination navItem(IconData icon, IconData activeIcon, String label, ShortcutAction action) {
-      final badge = prefs.showShortcutHints ? AppShortcuts.label(prefs, action) : '';
-      Widget buildIcon(IconData ic) {
-        if (badge.isEmpty) return Icon(ic);
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(ic),
-            const SizedBox(height: 2),
-            Text(
-              badge.replaceAll('Ctrl + ', '^'),
-              style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w800, color: AppTheme.textSecondary(context, prefs)),
-            ),
-          ],
-        );
-      }
-
       return NavigationRailDestination(
-        icon: Tooltip(message: label, child: buildIcon(icon)),
-        selectedIcon: Tooltip(message: label, child: buildIcon(activeIcon)),
+        icon: Tooltip(message: label, child: Icon(icon)),
+        selectedIcon: Tooltip(message: label, child: Icon(activeIcon)),
         label: Text(label),
       );
     }
