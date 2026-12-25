@@ -88,6 +88,7 @@ abstract final class SettingsCols {
   static const String borderRadius = 'border_radius';
   static const String pdfFooterNote = 'pdf_footer_note';
   static const String shortcutBindings = 'shortcut_bindings';
+  static const String showShortcutHints = 'show_shortcut_hints';
 }
 
 abstract final class TrashCols {

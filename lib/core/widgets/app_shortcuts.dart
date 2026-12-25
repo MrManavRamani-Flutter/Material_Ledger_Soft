@@ -360,27 +360,29 @@ class ShortcutKeyBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!prefs.showShortcutHints) return const SizedBox.shrink();
     final accent = AppTheme.parseColor(prefs.accentColorHex);
     final label = AppShortcuts.label(prefs, action);
-    final fg = onAccent ? AppTheme.contrastText(accent) : accent;
+    final contrast = AppTheme.contrastText(accent);
+    final fg = onAccent ? contrast : AppTheme.textPrimary(context, prefs);
     final bg = onAccent
-        ? AppTheme.contrastText(accent).withValues(alpha: 0.18)
-        : accent.withValues(alpha: 0.12);
+        ? contrast.withValues(alpha: 0.24)
+        : accent.withValues(alpha: 0.16);
     final border = onAccent
-        ? AppTheme.contrastText(accent).withValues(alpha: 0.35)
-        : accent.withValues(alpha: 0.35);
+        ? contrast.withValues(alpha: 0.55)
+        : accent.withValues(alpha: 0.65);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: border, width: 0.8),
+        border: Border.all(color: border, width: 1.0),
       ),
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 10,
+          fontSize: 10.5,
           fontWeight: FontWeight.w800,
           color: fg,
           letterSpacing: 0.2,
@@ -407,11 +409,12 @@ class ShortcutButtonLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!prefs.showShortcutHints) return Text(text);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(text),
-        const SizedBox(width: 6),
+        const SizedBox(width: 7),
         ShortcutKeyBadge(prefs: prefs, action: action, onAccent: onAccent),
       ],
     );
@@ -428,7 +431,7 @@ class AppShortcutScope extends StatelessWidget {
     super.key,
     required this.bindings,
     required this.child,
-    this.autofocus = false,
+    this.autofocus = true,
   });
 
   @override

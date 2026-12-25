@@ -187,6 +187,28 @@ class ShortcutSettingsPanel extends StatelessWidget {
             'Click "Edit" on any shortcut to press a new key combination. Saved in database & included in JSON backups.',
             style: TextStyle(fontSize: AppTheme.scaled(11.5, prefs), color: AppTheme.textSecondary(context, prefs)),
           ),
+          const SizedBox(height: 10),
+          Container(
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(prefs.borderRadius),
+              border: Border.all(color: accent.withValues(alpha: 0.3)),
+            ),
+            child: SwitchListTile(
+              dense: true,
+              title: Text(
+                'Highlight Shortcut Keys on All Screens',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: AppTheme.scaled(12.5, prefs)),
+              ),
+              subtitle: Text(
+                'Show key badges (Ctrl+S, Ctrl+N, Esc, etc.) on buttons and toolbars across the entire app.',
+                style: TextStyle(fontSize: AppTheme.scaled(11, prefs), color: AppTheme.textSecondary(context, prefs)),
+              ),
+              value: prefs.showShortcutHints,
+              activeThumbColor: accent,
+              onChanged: (v) => state.updatePreferences(prefs.copyWith(showShortcutHints: v)),
+            ),
+          ),
           const SizedBox(height: 12),
           for (final g in groups.entries) ...[
             Padding(

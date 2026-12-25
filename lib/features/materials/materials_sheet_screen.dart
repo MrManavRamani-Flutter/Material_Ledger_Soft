@@ -13,6 +13,7 @@ import '../../core/utils/uppercase_text_formatter.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_dropdown.dart';
 import '../../core/widgets/app_pagination_bar.dart';
+import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/app_stat_chip.dart';
 import '../../core/widgets/app_status_badge.dart';
@@ -41,6 +42,7 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
   String _statusFilter = 'All Status';
   DateTimeRange? _dateRange;
   final _searchCtrl = TextEditingController();
+  FocusNode? _searchFocus;
   bool _showFilters = false;
   int _page = 1;
   int _rowsPerPage = 25;
@@ -227,7 +229,32 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
     final cur = prefs.currencySymbol;
     final fmt = NumberFormat('#,##,##0.00');
 
-    return Column(
+    return AppShortcutScope(
+      bindings: AppShortcuts.merge([
+        AppShortcuts.action(prefs, ShortcutAction.search, () => _searchFocus?.requestFocus()),
+        AppShortcuts.action(
+          prefs,
+          ShortcutAction.newItem,
+          () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => AddMaterialBatchScreen(initialCategory: _effectiveCategory)),
+          ),
+        ),
+        if (rows.isNotEmpty)
+          AppShortcuts.action(
+            prefs,
+            ShortcutAction.pdfPreview,
+            () => MaterialPdfService.openPreviewDialog(
+              context,
+              title: 'Material Register ($_effectiveCategory)',
+              subtitle: '$safeParty • $safeProduct • $_statusFilter',
+              items: rows,
+              prefs: prefs,
+            ),
+          ),
+        if (rows.isNotEmpty) AppShortcuts.action(prefs, ShortcutAction.exportOrEdit, () => _exportExcel(rows)),
+      ]),
+      child: Column(
       children: [
         // 2-Line Header: Line 1 = Title, Search, Actions | Line 2 = 4 Category Tabs + KPI Chips
         Container(
@@ -275,6 +302,7 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
                             _page = 1;
                           }),
                           fieldViewBuilder: (ctx, ctrl, fn, onSubmit) {
+                            _searchFocus = fn;
                             if (ctrl.text != _searchCtrl.text) {
                               ctrl.value = TextEditingValue(
                                 text: _searchCtrl.text,
@@ -292,7 +320,7 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
                                 _page = 1;
                               }),
                               decoration: InputDecoration(
-                                hintText: 'Search Challan, Party, Item...',
+                                hintText: 'Search Challan, Party... (${AppShortcuts.label(prefs, ShortcutAction.search)})',
                                 prefixIcon: const Icon(Icons.search_rounded, size: 16),
                                 suffixIcon: _searchCtrl.text.isNotEmpty
                                     ? IconButton(
@@ -317,7 +345,7 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
                           MaterialPageRoute(builder: (_) => AddMaterialBatchScreen(initialCategory: _effectiveCategory)),
                         ),
                         icon: const Icon(Icons.add_rounded, size: 16),
-                        label: const Text(AppStrings.btnAddMaterial),
+                        label: ShortcutButtonLabel(text: AppStrings.btnAddMaterial, action: ShortcutAction.newItem, prefs: prefs, onAccent: true),
                         style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
                       ),
                       OutlinedButton.icon(
@@ -331,12 +359,12 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
                                   prefs: prefs,
                                 ),
                         icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
-                        label: const Text(AppStrings.btnPdfPreview),
+                        label: ShortcutButtonLabel(text: AppStrings.btnPdfPreview, action: ShortcutAction.pdfPreview, prefs: prefs),
                       ),
                       OutlinedButton.icon(
                         onPressed: rows.isEmpty ? null : () => _exportExcel(rows),
                         icon: const Icon(Icons.table_view_rounded, size: 16),
-                        label: const Text(AppStrings.btnExportExcel),
+                        label: ShortcutButtonLabel(text: AppStrings.btnExportExcel, action: ShortcutAction.exportOrEdit, prefs: prefs),
                       ),
                       OutlinedButton.icon(
                         onPressed: () => setState(() => _showFilters = !_showFilters),
@@ -518,6 +546,7 @@ class _MaterialsSheetScreenState extends State<MaterialsSheetScreen> {
           }),
         ),
       ],
+    ),
     );
   }
 

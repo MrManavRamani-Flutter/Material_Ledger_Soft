@@ -7,6 +7,7 @@ import '../../core/export/material_pdf_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_parse_utils.dart';
 import '../../core/widgets/app_dropdown.dart';
+import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../providers/material_state.dart';
 
@@ -102,7 +103,22 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
         ? _subtitleCtrl.text.trim()
         : '$_supplier • ${safeChallan == 'All Challans' ? 'All Challans' : 'Challan #$safeChallan'} • $_status';
 
-    return Row(
+    return AppShortcutScope(
+      bindings: AppShortcuts.merge([
+        if (filtered.isNotEmpty)
+          AppShortcuts.action(
+            prefs,
+            ShortcutAction.pdfPreview,
+            () => MaterialPdfService.openPreviewDialog(
+              context,
+              title: _titleCtrl.text,
+              subtitle: autoSubtitle,
+              items: filtered,
+              prefs: prefs,
+            ),
+          ),
+      ]),
+      child: Row(
       children: [
         // Left Filter & Customization Panel
         Container(
@@ -279,6 +295,7 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
           ),
         ),
       ],
+    ),
     );
   }
 }

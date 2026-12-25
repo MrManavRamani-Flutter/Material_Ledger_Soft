@@ -145,13 +145,19 @@ class AppDatabase {
         ${SettingsCols.uiDensity} TEXT NOT NULL DEFAULT 'standard',
         ${SettingsCols.borderRadius} REAL NOT NULL DEFAULT 8.0,
         ${SettingsCols.pdfFooterNote} TEXT DEFAULT '',
-        ${SettingsCols.shortcutBindings} TEXT DEFAULT ''
+        ${SettingsCols.shortcutBindings} TEXT DEFAULT '',
+        ${SettingsCols.showShortcutHints} INTEGER NOT NULL DEFAULT 1
       )
     ''');
     final setCols = await db.rawQuery('PRAGMA table_info(${DbTables.settings})');
     if (!setCols.any((c) => c['name'] == SettingsCols.shortcutBindings)) {
       await db.execute(
         'ALTER TABLE ${DbTables.settings} ADD COLUMN ${SettingsCols.shortcutBindings} TEXT DEFAULT \'\'',
+      );
+    }
+    if (!setCols.any((c) => c['name'] == SettingsCols.showShortcutHints)) {
+      await db.execute(
+        'ALTER TABLE ${DbTables.settings} ADD COLUMN ${SettingsCols.showShortcutHints} INTEGER NOT NULL DEFAULT 1',
       );
     }
 

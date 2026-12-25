@@ -25,6 +25,7 @@ class AppPreferences {
   final double borderRadius;
   final String pdfFooterNote;
   final String shortcutBindingsJson;
+  final bool showShortcutHints;
 
   const AppPreferences({
     this.companyName = 'Material Ledger',
@@ -39,6 +40,7 @@ class AppPreferences {
     this.borderRadius = 8.0,
     this.pdfFooterNote = 'System Generated Material & Challan Statement',
     this.shortcutBindingsJson = '',
+    this.showShortcutHints = true,
   });
 
   bool get isDark => themeMode != 'warm_light' && themeMode != 'soft_light';
@@ -56,6 +58,7 @@ class AppPreferences {
     double? borderRadius,
     String? pdfFooterNote,
     String? shortcutBindingsJson,
+    bool? showShortcutHints,
   }) {
     return AppPreferences(
       companyName: companyName ?? this.companyName,
@@ -70,6 +73,7 @@ class AppPreferences {
       borderRadius: borderRadius ?? this.borderRadius,
       pdfFooterNote: pdfFooterNote ?? this.pdfFooterNote,
       shortcutBindingsJson: shortcutBindingsJson ?? this.shortcutBindingsJson,
+      showShortcutHints: showShortcutHints ?? this.showShortcutHints,
     );
   }
 
@@ -88,6 +92,7 @@ class AppPreferences {
       SettingsCols.borderRadius: borderRadius,
       SettingsCols.pdfFooterNote: pdfFooterNote,
       SettingsCols.shortcutBindings: shortcutBindingsJson,
+      SettingsCols.showShortcutHints: showShortcutHints ? 1 : 0,
     };
   }
 
@@ -121,6 +126,7 @@ class AppPreferences {
       borderRadius: ((map[SettingsCols.borderRadius] as num?)?.toDouble() ?? def.borderRadius).clamp(4.0, 18.0),
       pdfFooterNote: (map[SettingsCols.pdfFooterNote] ?? def.pdfFooterNote).toString(),
       shortcutBindingsJson: (map[SettingsCols.shortcutBindings] ?? '').toString(),
+      showShortcutHints: ((map[SettingsCols.showShortcutHints] as num?)?.toInt() ?? 1) == 1,
     );
   }
 }
