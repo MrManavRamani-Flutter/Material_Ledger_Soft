@@ -12,6 +12,7 @@ abstract final class DbTables {
   static const String supplierProducts = 'supplier_products';
   static const String settings = 'app_settings';
   static const String trash = 'deleted_entries';
+  static const String auth = 'auth_store';
 }
 
 abstract final class MaterialCols {
@@ -97,6 +98,11 @@ abstract final class TrashCols {
   static const String title = 'title';
   static const String payload = 'payload';
   static const String deletedAt = 'deleted_at';
+}
+
+abstract final class AuthCols {
+  static const String key = 'auth_key';
+  static const String value = 'auth_value';
 }
 
 abstract final class BackupKeys {

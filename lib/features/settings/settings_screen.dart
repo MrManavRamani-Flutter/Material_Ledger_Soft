@@ -12,6 +12,7 @@ import '../../core/widgets/app_stat_chip.dart';
 import '../../core/widgets/app_status_badge.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../models/app_preferences.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/material_state.dart';
 import 'shortcut_settings_panel.dart';
 
@@ -361,6 +362,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           Expanded(child: rightPanel),
                         ],
                       ),
+                    const SizedBox(height: 16),
+                    _buildSecurityPanel(context, prefs),
                   ],
                 ),
               );
@@ -370,6 +373,127 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ],
     ),
     );
+  }
+
+  Widget _buildSecurityPanel(BuildContext context, AppPreferences prefs) {
+    final auth = context.watch<AuthProvider>();
+    final timeout = auth.sessionTimeoutMinutes;
+    return _panel(
+      context,
+      prefs,
+      title: 'Security, Master Password & Auto-Lock',
+      icon: Icons.security_rounded,
+      child: Wrap(
+        spacing: 14,
+        runSpacing: 12,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Chip(
+            avatar: const Icon(Icons.person_outline, size: 16),
+            label: Text(
+              'Operator: ${auth.currentUser?.username ?? 'OMMAVTAR36'}',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ),
+          DropdownButton<int>(
+            value: const [-1, 0, 1, 5, 15, 30, 60].contains(timeout) ? timeout : 5,
+            underline: const SizedBox.shrink(),
+            items: const [
+              DropdownMenuItem(value: -1, child: Text('Auto-Lock: Never')),
+              DropdownMenuItem(value: 0, child: Text('Auto-Lock: Immediate (Sleep)')),
+              DropdownMenuItem(value: 1, child: Text('Auto-Lock: 1 min')),
+              DropdownMenuItem(value: 5, child: Text('Auto-Lock: 5 min')),
+              DropdownMenuItem(value: 15, child: Text('Auto-Lock: 15 min')),
+              DropdownMenuItem(value: 30, child: Text('Auto-Lock: 30 min')),
+              DropdownMenuItem(value: 60, child: Text('Auto-Lock: 60 min')),
+            ],
+            onChanged: (v) {
+              if (v != null) auth.setSessionTimeoutMinutes(v);
+            },
+          ),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.key_rounded, size: 16),
+            label: const Text('Change Master Password'),
+            onPressed: () => _showChangePasswordDialog(context, auth),
+          ),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(foregroundColor: Colors.redAccent),
+            icon: const Icon(Icons.logout_rounded, size: 16),
+            label: const Text('Logout'),
+            onPressed: () => auth.logout(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showChangePasswordDialog(
+    BuildContext context,
+    AuthProvider auth,
+  ) async {
+    final curCtrl = TextEditingController();
+    final newCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Change Master Password'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: curCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'Current Password'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: newCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'New Password (min 4 chars)'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: confirmCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'Confirm New Password'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              if (newCtrl.text.trim() != confirmCtrl.text.trim()) {
+                AppSnackBar.showError(context, message: 'New passwords do not match.');
+                return;
+              }
+              final ok = await auth.changeMasterPassword(
+                curCtrl.text,
+                newCtrl.text,
+              );
+              if (!ctx.mounted) return;
+              if (ok) {
+                Navigator.pop(ctx);
+                AppSnackBar.showSuccess(context, message: 'Master password updated.');
+              } else {
+                AppSnackBar.showError(
+                  context,
+                  message: 'Invalid current password or new password < 4 chars.',
+                );
+              }
+            },
+            child: const Text('Update'),
+          ),
+        ],
+      ),
+    );
+    curCtrl.dispose();
+    newCtrl.dispose();
+    confirmCtrl.dispose();
   }
 
   Widget _panel(

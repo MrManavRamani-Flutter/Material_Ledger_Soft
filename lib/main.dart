@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'core/constants/app_strings.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/app_shortcuts.dart';
+import 'features/auth/login_screen.dart';
 import 'features/backup_restore/backup_restore_screen.dart';
 import 'features/materials/challan_form_screen.dart';
 import 'features/materials/challans_screen.dart';
@@ -12,13 +13,17 @@ import 'features/reports/pdf_reports_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/splash/splash_screen.dart';
 import 'features/suppliers/suppliers_catalog_screen.dart';
+import 'providers/auth_provider.dart';
 import 'providers/material_state.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => LedgerState(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => LedgerState()),
+      ],
       child: const MaterialLedgerApp(),
     ),
   );
@@ -37,6 +42,7 @@ class _MaterialLedgerAppState extends State<MaterialLedgerApp> {
   @override
   Widget build(BuildContext context) {
     final prefs = context.watch<LedgerState>().prefs;
+    final auth = context.watch<AuthProvider>();
     return MaterialApp(
       title: AppStrings.appTitle,
       debugShowCheckedModeBanner: false,
@@ -50,9 +56,15 @@ class _MaterialLedgerAppState extends State<MaterialLedgerApp> {
           child: child ?? const SizedBox.shrink(),
         );
       },
-      home: _booted
-          ? const _MainShell()
-          : SplashScreen(onReady: () => setState(() => _booted = true)),
+      home: !_booted
+          ? SplashScreen(onReady: () => setState(() => _booted = true))
+          : auth.isLoading
+              ? const Scaffold(
+                  body: Center(child: CircularProgressIndicator()),
+                )
+              : !auth.isAuthenticated
+                  ? const LoginScreen()
+                  : const _MainShell(),
     );
   }
 }
@@ -64,8 +76,33 @@ class _MainShell extends StatefulWidget {
   State<_MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<_MainShell> {
+class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    final auth = context.read<AuthProvider>();
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden) {
+      auth.onAppPaused();
+    } else if (state == AppLifecycleState.resumed) {
+      auth.onAppResumed();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -160,10 +197,20 @@ class _MainShellState extends State<_MainShell> {
                   alignment: Alignment.bottomCenter,
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: IconButton(
-                      tooltip: 'Keyboard Shortcuts (${AppShortcuts.label(prefs, ShortcutAction.showHelp)})',
-                      icon: const Icon(Icons.keyboard_rounded, size: 20),
-                      onPressed: () => AppShortcuts.showHelpDialog(context, prefs),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Logout (${context.read<AuthProvider>().currentUser?.username ?? 'Operator'})',
+                          icon: const Icon(Icons.logout_rounded, size: 20, color: Colors.redAccent),
+                          onPressed: () => context.read<AuthProvider>().logout(),
+                        ),
+                        IconButton(
+                          tooltip: 'Keyboard Shortcuts (${AppShortcuts.label(prefs, ShortcutAction.showHelp)})',
+                          icon: const Icon(Icons.keyboard_rounded, size: 20),
+                          onPressed: () => AppShortcuts.showHelpDialog(context, prefs),
+                        ),
+                      ],
                     ),
                   ),
                 ),
