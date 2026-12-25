@@ -152,8 +152,9 @@ class BackupRestoreService {
     if (data == null) throw const FormatException('Invalid JSON root.');
 
     final db = await _appDb.database;
-    final countRows = await db.rawQuery('SELECT COUNT(*) as c FROM ${DbTables.materialItems}');
-    final effectiveMerge = merge && (((countRows.first['c'] as num?)?.toInt() ?? 0) > 0);
+    final matCount = ((await db.rawQuery('SELECT COUNT(*) as c FROM ${DbTables.materialItems}')).first['c'] as num?)?.toInt() ?? 0;
+    final supCount = ((await db.rawQuery('SELECT COUNT(*) as c FROM ${DbTables.suppliers}')).first['c'] as num?)?.toInt() ?? 0;
+    final effectiveMerge = merge && (matCount > 0 || supCount > 0);
 
     await db.transaction((txn) async {
       if (!effectiveMerge) {

@@ -385,11 +385,12 @@ class AppDatabase {
       await txn.update(DbTables.suppliers, map, where: '${SupplierCols.id} = ?', whereArgs: [supplier.id]);
       if (oldRows.isNotEmpty) {
         final oldName = (oldRows.first[SupplierCols.name] ?? '').toString().trim();
-        if (oldName.isNotEmpty && oldName != supplier.name.trim()) {
-          await txn.update(DbTables.materialItems, {MaterialCols.supplierName: supplier.name.trim()},
-              where: '${MaterialCols.supplierName} = ?', whereArgs: [oldName]);
-          await txn.update(DbTables.supplierProducts, {SupplierProductCols.supplierName: supplier.name.trim()},
-              where: '${SupplierProductCols.supplierName} = ?', whereArgs: [oldName]);
+        final nextName = supplier.name.trim().toUpperCase();
+        if (oldName.isNotEmpty && oldName.toUpperCase() != nextName) {
+          await txn.update(DbTables.materialItems, {MaterialCols.supplierName: nextName},
+              where: 'LOWER(TRIM(${MaterialCols.supplierName})) = LOWER(?)', whereArgs: [oldName]);
+          await txn.update(DbTables.supplierProducts, {SupplierProductCols.supplierName: nextName},
+              where: 'LOWER(TRIM(${SupplierProductCols.supplierName})) = LOWER(?)', whereArgs: [oldName]);
         }
       }
     });

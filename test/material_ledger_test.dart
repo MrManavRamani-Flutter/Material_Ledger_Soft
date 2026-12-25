@@ -7,6 +7,7 @@ import 'package:material_ledger/core/export/material_pdf_service.dart';
 import 'package:material_ledger/core/utils/category_specs.dart';
 import 'package:material_ledger/models/app_preferences.dart';
 import 'package:material_ledger/models/material_entry.dart';
+import 'package:material_ledger/models/supplier_model.dart';
 import 'package:material_ledger/providers/material_state.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -192,5 +193,26 @@ void main() {
     expect(state.suppliers.every((s) => s.name == s.name.toUpperCase()), isTrue);
     expect(state.products.every((p) => p.name == p.name.toUpperCase()), isTrue);
     expect(state.items.every((m) => m.supplierName == m.supplierName.toUpperCase() && m.productName == m.productName.toUpperCase()), isTrue);
+  });
+
+  test('Backup & Restore preserves defaultCategory, UPPERCASE names, and Smart Merge', () async {
+    final state = LedgerState();
+    await state.initialize();
+
+    await state.saveSupplier(SupplierModel(name: 'new thread vendor', defaultCategory: AppStrings.catThread));
+    expect(state.supplierPrimaryCategory('NEW THREAD VENDOR'), AppStrings.catThread);
+
+    final jsonBackup = await state.backupService.exportBackupJson();
+    final check = state.backupService.verifyIntegrity(jsonBackup);
+    expect(check.isValid, isTrue);
+
+    // Full overwrite restore
+    await state.restoreBackupJson(jsonBackup, merge: false);
+    final restoredSup = state.suppliers.firstWhere((s) => s.name == 'NEW THREAD VENDOR');
+    expect(restoredSup.defaultCategory, AppStrings.catThread);
+
+    // Smart merge restore should not wipe existing suppliers
+    await state.restoreBackupJson(jsonBackup, merge: true);
+    expect(state.suppliers.any((s) => s.name == 'NEW THREAD VENDOR'), isTrue);
   });
 }
