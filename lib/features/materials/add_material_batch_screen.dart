@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_strings.dart';
@@ -173,6 +174,13 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
       });
     }
 
+    void moveRow(int delta) {
+      if (_rows.isEmpty) return;
+      final curIdx = _rows.indexWhere((r) => r.productFocus?.hasFocus ?? false);
+      final nextIdx = ((curIdx < 0 ? 0 : curIdx) + delta).clamp(0, _rows.length - 1);
+      _rows[nextIdx].productFocus?.requestFocus();
+    }
+
     return AppShortcutScope(
       bindings: AppShortcuts.merge([
         AppShortcuts.action(prefs, ShortcutAction.save, () {
@@ -180,6 +188,8 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
         }),
         AppShortcuts.action(prefs, ShortcutAction.newItem, addRow),
         AppShortcuts.action(prefs, ShortcutAction.addRow, addRow),
+        AppShortcuts.mod(LogicalKeyboardKey.arrowUp, () => moveRow(-1)),
+        AppShortcuts.mod(LogicalKeyboardKey.arrowDown, () => moveRow(1)),
         AppShortcuts.action(prefs, ShortcutAction.back, () => Navigator.maybePop(context, false)),
       ]),
       child: Scaffold(
@@ -263,6 +273,21 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                   icon: const Icon(Icons.add_rounded, size: 16),
                   label: ShortcutButtonLabel(text: 'Add Row', action: ShortcutAction.addRow, prefs: prefs),
                 ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: ShortcutHintStrip(
+              prefs: prefs,
+              hints: [
+                ('Tab / ↵', 'Next Field'),
+                ('Shift+Tab', 'Prev Field'),
+                ('Ctrl+↑/↓', 'Prev/Next Row'),
+                ('↑/↓ (Product)', 'Pick Item'),
+                (AppShortcuts.label(prefs, ShortcutAction.addRow), 'Add Row'),
+                (AppShortcuts.label(prefs, ShortcutAction.save), 'Save All'),
+                (AppShortcuts.label(prefs, ShortcutAction.back), 'Back'),
               ],
             ),
           ),
@@ -415,6 +440,8 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
       child: TextField(
         controller: ctrl,
         readOnly: readOnly,
+        textInputAction: TextInputAction.next,
+        onSubmitted: (_) => FocusScope.of(context).nextFocus(),
         onChanged: onChanged,
         decoration: InputDecoration(hintText: hint, isDense: true),
       ),

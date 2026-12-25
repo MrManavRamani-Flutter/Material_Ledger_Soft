@@ -421,6 +421,71 @@ class ShortcutButtonLabel extends StatelessWidget {
   }
 }
 
+/// Horizontal hotkey hint strip shown below headers during data entry (like ProductionPulse).
+class ShortcutHintStrip extends StatelessWidget {
+  final AppPreferences prefs;
+  final List<(String key, String label)> hints;
+
+  const ShortcutHintStrip({
+    super.key,
+    required this.prefs,
+    required this.hints,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!prefs.showShortcutHints || hints.isEmpty) return const SizedBox.shrink();
+    final accent = AppTheme.parseColor(prefs.accentColorHex);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceSubtle(context, prefs),
+        borderRadius: BorderRadius.circular(prefs.borderRadius),
+        border: Border.all(color: AppTheme.border(context, prefs)),
+      ),
+      child: Wrap(
+        spacing: 14,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (final h in hints)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: accent.withValues(alpha: 0.55), width: 0.9),
+                  ),
+                  child: Text(
+                    h.$1,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.textPrimary(context, prefs),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  h.$2,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.textSecondary(context, prefs),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Wraps a screen with keyboard shortcuts without interfering with text input.
 class AppShortcutScope extends StatelessWidget {
   final Map<ShortcutActivator, VoidCallback> bindings;

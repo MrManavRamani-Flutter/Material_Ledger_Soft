@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_strings.dart';
@@ -195,6 +196,13 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
       });
     }
 
+    void moveRow(int delta) {
+      if (_rows.isEmpty) return;
+      final curIdx = _rows.indexWhere((r) => r.nameFocus.hasFocus);
+      final nextIdx = ((curIdx < 0 ? 0 : curIdx) + delta).clamp(0, _rows.length - 1);
+      _rows[nextIdx].nameFocus.requestFocus();
+    }
+
     return AppShortcutScope(
       bindings: AppShortcuts.merge([
         AppShortcuts.action(prefs, ShortcutAction.save, () {
@@ -202,6 +210,8 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
         }),
         if (!_isEdit) AppShortcuts.action(prefs, ShortcutAction.newItem, addRowAndFocus),
         if (!_isEdit) AppShortcuts.action(prefs, ShortcutAction.addRow, addRowAndFocus),
+        if (!_isEdit) AppShortcuts.mod(LogicalKeyboardKey.arrowUp, () => moveRow(-1)),
+        if (!_isEdit) AppShortcuts.mod(LogicalKeyboardKey.arrowDown, () => moveRow(1)),
         AppShortcuts.action(prefs, ShortcutAction.back, () => Navigator.maybePop(context, false)),
       ]),
       child: Scaffold(
@@ -334,7 +344,19 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
+            ShortcutHintStrip(
+              prefs: prefs,
+              hints: [
+                ('Tab / ↵', 'Next Field'),
+                ('Shift+Tab', 'Prev Field'),
+                if (!_isEdit) ('Ctrl+↑/↓', 'Prev/Next Row'),
+                if (!_isEdit) (AppShortcuts.label(prefs, ShortcutAction.addRow), 'Add Row'),
+                (AppShortcuts.label(prefs, ShortcutAction.save), _isEdit ? 'Update' : 'Save All'),
+                (AppShortcuts.label(prefs, ShortcutAction.back), 'Back'),
+              ],
+            ),
+            const SizedBox(height: 10),
             // Clean Product Table (No per-row Category clutter)
             Expanded(
               child: Container(
@@ -422,6 +444,8 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
         child: TextField(
           controller: c,
           focusNode: focusNode,
+          textInputAction: TextInputAction.next,
+          onSubmitted: (_) => FocusScope.of(context).nextFocus(),
           textCapitalization: upperCase ? TextCapitalization.characters : TextCapitalization.none,
           inputFormatters: upperCase ? const [UpperCaseTextFormatter()] : null,
           decoration: InputDecoration(hintText: hint),

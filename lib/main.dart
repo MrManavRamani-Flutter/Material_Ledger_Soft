@@ -80,10 +80,41 @@ class _MainShellState extends State<_MainShell> {
       SettingsScreen(),
     ];
 
-    NavigationRailDestination navItem(IconData icon, IconData activeIcon, String label, ShortcutAction action) {
+    NavigationRailDestination navItem(IconData icon, IconData activeIcon, String label, ShortcutAction action, int number) {
+      Widget buildIcon(IconData ic) {
+        if (!prefs.showShortcutHints) return Icon(ic);
+        return SizedBox(
+          width: 34,
+          height: 28,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              Icon(ic),
+              Positioned(
+                right: -2,
+                bottom: -2,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0.5),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surfaceSubtle(context, prefs),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: accent.withValues(alpha: 0.55), width: 0.8),
+                  ),
+                  child: Text(
+                    '$number',
+                    style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w800, color: AppTheme.textPrimary(context, prefs)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+
       return NavigationRailDestination(
-        icon: Tooltip(message: label, child: Icon(icon)),
-        selectedIcon: Tooltip(message: label, child: Icon(activeIcon)),
+        icon: Tooltip(message: label, child: buildIcon(icon)),
+        selectedIcon: Tooltip(message: label, child: buildIcon(activeIcon)),
         label: Text(label),
       );
     }
@@ -139,12 +170,12 @@ class _MainShellState extends State<_MainShell> {
               ),
               selectedIconTheme: IconThemeData(color: accent),
               destinations: [
-                navItem(Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Challans & Ledger (${AppShortcuts.label(prefs, ShortcutAction.navChallans)})', ShortcutAction.navChallans),
-                navItem(Icons.add_box_outlined, Icons.add_box_rounded, 'Add Challan (${AppShortcuts.label(prefs, ShortcutAction.navAddChallan)})', ShortcutAction.navAddChallan),
-                navItem(Icons.storefront_outlined, Icons.storefront_rounded, '${AppStrings.navSuppliers} (${AppShortcuts.label(prefs, ShortcutAction.navSuppliers)})', ShortcutAction.navSuppliers),
-                navItem(Icons.picture_as_pdf_outlined, Icons.picture_as_pdf_rounded, '${AppStrings.navPdfReports} (${AppShortcuts.label(prefs, ShortcutAction.navReports)})', ShortcutAction.navReports),
-                navItem(Icons.backup_outlined, Icons.backup_rounded, '${AppStrings.navBackup} (${AppShortcuts.label(prefs, ShortcutAction.navBackup)})', ShortcutAction.navBackup),
-                navItem(Icons.palette_outlined, Icons.palette_rounded, '${AppStrings.navSettings} (${AppShortcuts.label(prefs, ShortcutAction.navSettings)})', ShortcutAction.navSettings),
+                navItem(Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Challans & Ledger (${AppShortcuts.label(prefs, ShortcutAction.navChallans)})', ShortcutAction.navChallans, 1),
+                navItem(Icons.add_box_outlined, Icons.add_box_rounded, 'Add Challan (${AppShortcuts.label(prefs, ShortcutAction.navAddChallan)})', ShortcutAction.navAddChallan, 2),
+                navItem(Icons.storefront_outlined, Icons.storefront_rounded, '${AppStrings.navSuppliers} (${AppShortcuts.label(prefs, ShortcutAction.navSuppliers)})', ShortcutAction.navSuppliers, 3),
+                navItem(Icons.picture_as_pdf_outlined, Icons.picture_as_pdf_rounded, '${AppStrings.navPdfReports} (${AppShortcuts.label(prefs, ShortcutAction.navReports)})', ShortcutAction.navReports, 4),
+                navItem(Icons.backup_outlined, Icons.backup_rounded, '${AppStrings.navBackup} (${AppShortcuts.label(prefs, ShortcutAction.navBackup)})', ShortcutAction.navBackup, 5),
+                navItem(Icons.palette_outlined, Icons.palette_rounded, '${AppStrings.navSettings} (${AppShortcuts.label(prefs, ShortcutAction.navSettings)})', ShortcutAction.navSettings, 6),
               ],
             ),
             VerticalDivider(width: 1, color: AppTheme.border(context, prefs)),

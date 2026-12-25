@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -246,6 +247,13 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
       });
     }
 
+    void moveRow(int delta) {
+      if (_rows.isEmpty) return;
+      final curIdx = _rows.indexWhere((r) => r.productFocus?.hasFocus ?? false);
+      final nextIdx = ((curIdx < 0 ? 0 : curIdx) + delta).clamp(0, _rows.length - 1);
+      _rows[nextIdx].productFocus?.requestFocus();
+    }
+
     return AppShortcutScope(
       bindings: AppShortcuts.merge([
         AppShortcuts.action(prefs, ShortcutAction.save, () {
@@ -253,6 +261,8 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
         }),
         AppShortcuts.action(prefs, ShortcutAction.newItem, addRow),
         AppShortcuts.action(prefs, ShortcutAction.addRow, addRow),
+        AppShortcuts.mod(LogicalKeyboardKey.arrowUp, () => moveRow(-1)),
+        AppShortcuts.mod(LogicalKeyboardKey.arrowDown, () => moveRow(1)),
         if (!widget.isEmbeddedTab)
           AppShortcuts.action(prefs, ShortcutAction.back, () => Navigator.maybePop(context, false)),
       ]),
@@ -439,7 +449,20 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
+            ShortcutHintStrip(
+              prefs: prefs,
+              hints: [
+                ('Tab / ↵', 'Next Field'),
+                ('Shift+Tab', 'Prev Field'),
+                ('Ctrl+↑/↓', 'Prev/Next Row'),
+                ('↑/↓ (Product)', 'Pick Item'),
+                (AppShortcuts.label(prefs, ShortcutAction.addRow), 'Add Row'),
+                (AppShortcuts.label(prefs, ShortcutAction.save), 'Save Challan'),
+                if (!widget.isEmbeddedTab) (AppShortcuts.label(prefs, ShortcutAction.back), 'Back'),
+              ],
+            ),
+            const SizedBox(height: 10),
             // Items Card
             Expanded(
               child: Container(
@@ -646,6 +669,8 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
       child: TextField(
         controller: ctrl,
         readOnly: readOnly,
+        textInputAction: TextInputAction.next,
+        onSubmitted: (_) => FocusScope.of(context).nextFocus(),
         onChanged: onChanged,
         decoration: InputDecoration(hintText: hint),
       ),
