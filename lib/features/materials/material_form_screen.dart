@@ -147,6 +147,10 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
     final accent = AppTheme.parseColor(prefs.accentColorHex);
     final suppliers = state.activeSuppliers.map((s) => s.name).toList();
     if (_supplier.isNotEmpty && !suppliers.contains(_supplier)) suppliers.insert(0, _supplier);
+    final availableCats = state.supplierAvailableCategories(_supplier);
+    if (_supplier.isNotEmpty && !availableCats.contains(_category)) {
+      _category = availableCats.first;
+    }
     final cur = prefs.currencySymbol;
 
     return AppShortcutScope(
@@ -217,11 +221,9 @@ class _MaterialFormScreenState extends State<MaterialFormScreen> {
                           label: AppStrings.colCategory,
                           value: _category,
                           prefs: prefs,
-                          items: const [
-                            DropdownMenuItem(value: AppStrings.catSequence, child: Text(AppStrings.catSequence)),
-                            DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
-                            DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
-                          ],
+                          items: availableCats
+                              .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                              .toList(),
                           onChanged: (v) => setState(() {
                             _category = v ?? _category;
                             if (!CategorySpecs.usesMm(_category)) _mmCtrl.clear();

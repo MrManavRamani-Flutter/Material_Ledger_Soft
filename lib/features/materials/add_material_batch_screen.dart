@@ -159,14 +159,20 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
     final prefs = state.prefs;
     final accent = AppTheme.parseColor(prefs.accentColorHex);
     final suppliers = state.activeSuppliers.map((s) => s.name).toList();
+    final availableCats = state.supplierAvailableCategories(_supplier);
+    if (!availableCats.contains(_category)) {
+      _category = availableCats.first;
+    }
     final productSuggestions = _supplier.isNotEmpty
         ? (state.supplierProducts
-            .where((sp) => sp.supplierName.toLowerCase() == _supplier.toLowerCase())
+            .where((sp) =>
+                sp.supplierName.toLowerCase() == _supplier.toLowerCase() &&
+                sp.category == _category)
             .map((sp) => sp.productName)
             .toSet()
             .toList()
           ..sort())
-        : (state.products.map((p) => p.name).toSet().toList()..sort());
+        : (state.products.where((p) => p.category == _category).map((p) => p.name).toSet().toList()..sort());
     final grandTotal = _rows.fold<double>(0.0, (s, r) => s + r.amountFor(_category));
 
     void addRow() {
@@ -256,8 +262,14 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                     onChanged: (v) => setState(() {
                       _supplier = v ?? '';
                       if (_supplier.isNotEmpty) {
-                        _category = state.supplierPrimaryCategory(_supplier);
+                        final cats = state.supplierAvailableCategories(_supplier);
+                        _category = cats.contains(state.supplierPrimaryCategory(_supplier))
+                            ? state.supplierPrimaryCategory(_supplier)
+                            : cats.first;
                         for (final r in _rows) {
+                          r.productCtrl.clear();
+                          r.rateCtrl.clear();
+                          r.rateLocked = true;
                           if (!CategorySpecs.usesMm(_category)) r.mmCtrl.clear();
                           if (!CategorySpecs.usesMtr(_category)) r.mtrCtrl.clear();
                         }
@@ -268,9 +280,19 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                 const SizedBox(width: 12),
                 CategorySegmentedSelector(
                   value: _category,
+                  enabledCategories: _supplier.isEmpty ? null : availableCats,
                   onChanged: (cat) => setState(() {
                     _category = cat;
+                    final validProds = state.supplierProducts
+                        .where((sp) => sp.supplierName.toLowerCase() == _supplier.toLowerCase() && sp.category == _category)
+                        .map((sp) => sp.productName.toUpperCase())
+                        .toSet();
                     for (final r in _rows) {
+                      if (_supplier.isNotEmpty && !validProds.contains(r.productCtrl.text.trim().toUpperCase())) {
+                        r.productCtrl.clear();
+                        r.rateCtrl.clear();
+                        r.rateLocked = true;
+                      }
                       if (!CategorySpecs.usesMm(_category)) r.mmCtrl.clear();
                       if (!CategorySpecs.usesMtr(_category)) r.mtrCtrl.clear();
                     }

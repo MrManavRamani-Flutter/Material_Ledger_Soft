@@ -93,6 +93,21 @@ class LedgerState extends ChangeNotifier {
     return counts.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
   }
 
+  /// Returns the set of categories a supplier actually has linked products in
+  /// (or their configured default/primary category if no products are linked yet).
+  Set<String> supplierAvailableCategories(String supplierName) {
+    final target = supplierName.trim().toLowerCase();
+    if (target.isEmpty) {
+      return {AppStrings.catSequence, AppStrings.catBeads, AppStrings.catThread};
+    }
+    final cats = _supplierProducts
+        .where((sp) => sp.supplierName.trim().toLowerCase() == target)
+        .map((sp) => sp.category)
+        .toSet();
+    if (cats.isNotEmpty) return cats;
+    return {supplierPrimaryCategory(supplierName)};
+  }
+
   List<ChallanSummary> get challans {
     final map = <String, List<MaterialEntry>>{};
     for (final item in _items) {

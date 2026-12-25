@@ -228,8 +228,15 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
     if (_supplier.isNotEmpty && !suppliers.contains(_supplier)) {
       suppliers.insert(0, _supplier);
     }
+    final availableCats = state.supplierAvailableCategories(_supplier);
+    if (!availableCats.contains(_category)) {
+      _category = availableCats.first;
+    }
     final productSuggestions = state.supplierProducts
-        .where((sp) => _supplier.isNotEmpty && sp.supplierName.toLowerCase() == _supplier.toLowerCase())
+        .where((sp) =>
+            _supplier.isNotEmpty &&
+            sp.supplierName.toLowerCase() == _supplier.toLowerCase() &&
+            sp.category == _category)
         .map((sp) => sp.productName)
         .toSet()
         .toList()
@@ -419,8 +426,16 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                       onChanged: (v) => setState(() {
                         _supplier = v ?? '';
                         if (_supplier.isNotEmpty) {
-                          _category = state.supplierPrimaryCategory(_supplier);
+                          final cats = state.supplierAvailableCategories(_supplier);
+                          _category = cats.contains(state.supplierPrimaryCategory(_supplier))
+                              ? state.supplierPrimaryCategory(_supplier)
+                              : cats.first;
                           for (final r in _rows) {
+                            if (!_isEdit) {
+                              r.productCtrl.clear();
+                              r.rateCtrl.clear();
+                              r.rateLocked = false;
+                            }
                             if (!CategorySpecs.usesMm(_category)) r.mmCtrl.clear();
                             if (!CategorySpecs.usesMtr(_category)) r.mtrCtrl.clear();
                           }
@@ -435,9 +450,19 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                       const SizedBox(height: 5),
                       CategorySegmentedSelector(
                         value: _category,
+                        enabledCategories: _supplier.isEmpty ? null : availableCats,
                         onChanged: (cat) => setState(() {
                           _category = cat;
+                          final validProds = state.supplierProducts
+                              .where((sp) => sp.supplierName.toLowerCase() == _supplier.toLowerCase() && sp.category == _category)
+                              .map((sp) => sp.productName.toUpperCase())
+                              .toSet();
                           for (final r in _rows) {
+                            if (_supplier.isNotEmpty && !validProds.contains(r.productCtrl.text.trim().toUpperCase())) {
+                              r.productCtrl.clear();
+                              r.rateCtrl.clear();
+                              r.rateLocked = false;
+                            }
                             if (!CategorySpecs.usesMm(_category)) r.mmCtrl.clear();
                             if (!CategorySpecs.usesMtr(_category)) r.mtrCtrl.clear();
                           }

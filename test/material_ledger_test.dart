@@ -265,5 +265,9 @@ void main() {
     expect(state.prefs.rateLockPassword, '1234');
     await state.updatePreferences(state.prefs.copyWith(rateLockPassword: '9988'));
     expect(state.prefs.rateLockPassword, '9988');
+
+    // supplierAvailableCategories only returns categories with linked products
+    expect(state.supplierAvailableCategories('BHAGWATI JARI'), {AppStrings.catThread});
+    expect(state.supplierAvailableCategories('KHUSHI FASHION'), {AppStrings.catSequence});
   });
 }
