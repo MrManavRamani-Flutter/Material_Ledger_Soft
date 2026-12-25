@@ -39,6 +39,28 @@ class _ChallanDetailsScreenState extends State<ChallanDetailsScreen> {
     super.dispose();
   }
 
+  Future<void> _updatePayment(LedgerState state, double total, String cur) async {
+    final amt = double.tryParse(_payCtrl.text.trim()) ?? total;
+    final ok = await AppConfirmDialog.show(
+      context,
+      title: 'Confirm Payment Update?',
+      message: 'Set total paid amount for Challan #${widget.challanNo} to $cur${amt.toStringAsFixed(2)}?',
+      confirmLabel: 'Update Payment',
+      icon: Icons.payments_rounded,
+      prefs: state.prefs,
+    );
+    if (!ok || !mounted) return;
+    await state.recordChallanPayment(
+      challanNo: widget.challanNo,
+      supplierName: widget.supplierName,
+      paymentAmount: amt,
+      paymentDate: _payDate,
+      notes: _noteCtrl.text.trim(),
+    );
+    if (!mounted) return;
+    AppSnackBar.showSuccess(context, message: 'Challan payment updated.');
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<LedgerState>();
@@ -67,6 +89,7 @@ class _ChallanDetailsScreenState extends State<ChallanDetailsScreen> {
 
     return AppShortcutScope(
       bindings: AppShortcuts.merge([
+        AppShortcuts.mod(LogicalKeyboardKey.keyS, () => _updatePayment(state, total, cur)),
         if (summary != null)
           AppShortcuts.mod(
             LogicalKeyboardKey.keyE,
@@ -229,27 +252,7 @@ class _ChallanDetailsScreenState extends State<ChallanDetailsScreen> {
                   label: Text(DateParseUtils.formatDmy(_payDate)),
                 ),
                 ElevatedButton.icon(
-                  onPressed: () async {
-                    final amt = double.tryParse(_payCtrl.text.trim()) ?? total;
-                    final ok = await AppConfirmDialog.show(
-                      context,
-                      title: 'Confirm Payment Update?',
-                      message: 'Set total paid amount for Challan #${widget.challanNo} to $cur${amt.toStringAsFixed(2)}?',
-                      confirmLabel: 'Update Payment',
-                      icon: Icons.payments_rounded,
-                      prefs: prefs,
-                    );
-                    if (!ok || !context.mounted) return;
-                    await state.recordChallanPayment(
-                      challanNo: widget.challanNo,
-                      supplierName: widget.supplierName,
-                      paymentAmount: amt,
-                      paymentDate: _payDate,
-                      notes: _noteCtrl.text.trim(),
-                    );
-                    if (!context.mounted) return;
-                    AppSnackBar.showSuccess(context, message: 'Challan payment updated.');
-                  },
+                  onPressed: () => _updatePayment(state, total, cur),
                   icon: const Icon(Icons.payments_rounded, size: 16),
                   label: const Text('Update Payment'),
                   style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),

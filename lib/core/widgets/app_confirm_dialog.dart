@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../models/app_preferences.dart';
 import '../theme/app_theme.dart';
 
@@ -51,7 +52,15 @@ class AppConfirmDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = confirmColor ?? AppTheme.parseColor(prefs.accentColorHex);
-    return AlertDialog(
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.enter): () => Navigator.pop(context, true),
+        const SingleActivator(LogicalKeyboardKey.numpadEnter): () => Navigator.pop(context, true),
+        const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.pop(context, false),
+      },
+      child: Focus(
+        autofocus: true,
+        child: AlertDialog(
       backgroundColor: AppTheme.cardBg(context, prefs),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(prefs.borderRadius),
@@ -105,6 +114,8 @@ class AppConfirmDialog extends StatelessWidget {
           child: Text(confirmLabel),
         ),
       ],
+    ),
+    ),
     );
   }
 }

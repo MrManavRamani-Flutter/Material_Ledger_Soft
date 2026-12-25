@@ -19,6 +19,7 @@ import '../../providers/material_state.dart';
 import '../suppliers/supplier_product_batch_screen.dart';
 
 class _ChallanItemDraft {
+  FocusNode? productFocus;
   final productCtrl = TextEditingController();
   final typeCtrl = TextEditingController();
   final mmCtrl = TextEditingController();
@@ -236,7 +237,13 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
     final cur = prefs.currencySymbol;
     final fmt = NumberFormat('#,##,##0.00');
 
-    void addRow() => setState(() => _rows.add(_ChallanItemDraft()));
+    void addRow() {
+      final row = _ChallanItemDraft();
+      setState(() => _rows.add(row));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) row.productFocus?.requestFocus();
+      });
+    }
 
     return AppShortcutScope(
       bindings: AppShortcuts.merge([
@@ -518,6 +525,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                                         _applyProductSuggestion(r, sel, state);
                                       },
                                       fieldViewBuilder: (ctx, ctrl, fn, onSubmit) {
+                                        r.productFocus = fn;
                                         if (ctrl.text != r.productCtrl.text) {
                                           ctrl.value = TextEditingValue(
                                             text: r.productCtrl.text,

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +11,7 @@ import '../../core/constants/app_strings.dart';
 import '../../core/database/backup_restore_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
+import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/excel_grid_table.dart';
 import '../../providers/material_state.dart';
@@ -121,8 +123,17 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     final prefs = state.prefs;
     final accent = AppTheme.parseColor(prefs.accentColorHex);
 
-    return Padding(
-      padding: const EdgeInsets.all(20),
+    return AppShortcutScope(
+      bindings: AppShortcuts.merge([
+        AppShortcuts.mod(LogicalKeyboardKey.keyS, () {
+          if (!_busy) _export(state);
+        }),
+        AppShortcuts.mod(LogicalKeyboardKey.keyO, () {
+          if (!_busy) _pickFile(state);
+        }),
+      ]),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -327,6 +338,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
           ),
         ],
       ),
+    ),
     );
   }
 

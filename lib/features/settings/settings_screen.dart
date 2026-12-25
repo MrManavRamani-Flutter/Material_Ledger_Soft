@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_strings.dart';
@@ -6,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_dropdown.dart';
 import '../../core/widgets/app_page_header.dart';
+import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/app_stat_chip.dart';
 import '../../core/widgets/app_status_badge.dart';
@@ -68,6 +70,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _syncedHex = p.accentColorHex;
   }
 
+  Future<void> _saveSettings(LedgerState state, AppPreferences prefs) async {
+    final confirmed = await AppConfirmDialog.show(
+      context,
+      title: 'Save Settings?',
+      message: 'Apply and save your company branding, PDF footer, and theme preferences.',
+      confirmLabel: AppStrings.btnSave,
+      icon: Icons.save_rounded,
+      prefs: prefs,
+    );
+    if (!confirmed) return;
+    await state.updatePreferences(prefs.copyWith(
+      companyName: _companyCtrl.text.trim().isEmpty ? AppStrings.appTitle : _companyCtrl.text.trim(),
+      companyAddress: _addressCtrl.text.trim(),
+      companyPhone: _phoneCtrl.text.trim(),
+      companyGst: _gstCtrl.text.trim(),
+      currencySymbol: _currencyCtrl.text.trim().isEmpty ? '₹' : _currencyCtrl.text.trim(),
+      pdfFooterNote: _footerCtrl.text.trim(),
+    ));
+    if (mounted) AppSnackBar.showSuccess(context, message: AppStrings.msgSettingsSaved);
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<LedgerState>();
@@ -78,8 +101,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _syncedHex = prefs.accentColorHex;
     }
 
-    return Column(
-      children: [
+    return AppShortcutScope(
+      bindings: AppShortcuts.mod(LogicalKeyboardKey.keyS, () => _saveSettings(state, prefs)),
+      child: Column(
+        children: [
         AppPageHeader(
           title: 'Theme Studio & Settings',
           subtitle: 'Customize appearance, typography scale, density, and PDF/company branding',
@@ -108,26 +133,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(width: 10),
             ElevatedButton.icon(
-              onPressed: () async {
-                final confirmed = await AppConfirmDialog.show(
-                  context,
-                  title: 'Save Settings?',
-                  message: 'Apply and save your company branding, PDF footer, and theme preferences.',
-                  confirmLabel: AppStrings.btnSave,
-                  icon: Icons.save_rounded,
-                  prefs: prefs,
-                );
-                if (!confirmed) return;
-                await state.updatePreferences(prefs.copyWith(
-                  companyName: _companyCtrl.text.trim().isEmpty ? AppStrings.appTitle : _companyCtrl.text.trim(),
-                  companyAddress: _addressCtrl.text.trim(),
-                  companyPhone: _phoneCtrl.text.trim(),
-                  companyGst: _gstCtrl.text.trim(),
-                  currencySymbol: _currencyCtrl.text.trim().isEmpty ? '₹' : _currencyCtrl.text.trim(),
-                  pdfFooterNote: _footerCtrl.text.trim(),
-                ));
-                if (context.mounted) AppSnackBar.showSuccess(context, message: AppStrings.msgSettingsSaved);
-              },
+              onPressed: () => _saveSettings(state, prefs),
               icon: const Icon(Icons.save_rounded, size: 16),
               label: const Text(AppStrings.btnSave),
               style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
@@ -341,6 +347,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       ],
+    ),
     );
   }
 

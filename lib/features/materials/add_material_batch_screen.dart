@@ -14,6 +14,7 @@ import '../../models/material_entry.dart';
 import '../../providers/material_state.dart';
 
 class _BatchMaterialRow {
+  FocusNode? productFocus;
   final productCtrl = TextEditingController();
   final typeCtrl = TextEditingController();
   final mmCtrl = TextEditingController();
@@ -163,7 +164,13 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
         : (state.products.map((p) => p.name).toSet().toList()..sort());
     final grandTotal = _rows.fold<double>(0.0, (s, r) => s + r.amount);
 
-    void addRow() => setState(() => _rows.add(_BatchMaterialRow()));
+    void addRow() {
+      final row = _BatchMaterialRow();
+      setState(() => _rows.add(row));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) row.productFocus?.requestFocus();
+      });
+    }
 
     return AppShortcutScope(
       bindings: AppShortcuts.merge([
@@ -316,6 +323,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                               _applyProductSuggestion(r, sel, state);
                             },
                             fieldViewBuilder: (ctx, ctrl, fn, onSubmit) {
+                              r.productFocus = fn;
                               if (ctrl.text != r.productCtrl.text) {
                                 ctrl.value = TextEditingValue(
                                   text: r.productCtrl.text,

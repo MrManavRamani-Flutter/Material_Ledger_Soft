@@ -18,6 +18,7 @@ import 'supplier_products_screen.dart';
 class _SupplierDraftRow {
   String category = AppStrings.catSequence;
   final nameCtrl = TextEditingController();
+  final nameFocus = FocusNode();
   final phoneCtrl = TextEditingController();
   final cityCtrl = TextEditingController();
   final gstCtrl = TextEditingController();
@@ -25,6 +26,7 @@ class _SupplierDraftRow {
 
   void dispose() {
     nameCtrl.dispose();
+    nameFocus.dispose();
     phoneCtrl.dispose();
     cityCtrl.dispose();
     gstCtrl.dispose();
@@ -164,6 +166,14 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
     final prefs = state.prefs;
     final accent = AppTheme.parseColor(prefs.accentColorHex);
 
+    void addRow() {
+      final row = _SupplierDraftRow();
+      setState(() => _rows.add(row));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) row.nameFocus.requestFocus();
+      });
+    }
+
     return AppShortcutScope(
       bindings: AppShortcuts.merge([
         AppShortcuts.mod(LogicalKeyboardKey.keyS, () {
@@ -175,8 +185,8 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
             }
           }
         }),
-        if (!_isEdit) AppShortcuts.mod(LogicalKeyboardKey.keyN, () => setState(() => _rows.add(_SupplierDraftRow()))),
-        if (!_isEdit) AppShortcuts.mod(LogicalKeyboardKey.enter, () => setState(() => _rows.add(_SupplierDraftRow()))),
+        if (!_isEdit) AppShortcuts.mod(LogicalKeyboardKey.keyN, addRow),
+        if (!_isEdit) AppShortcuts.mod(LogicalKeyboardKey.enter, addRow),
         {const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.maybePop(context, false)},
       ]),
       child: Scaffold(
@@ -424,7 +434,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                   child: Row(
                     children: [
                       SizedBox(width: 34, child: Text('${idx + 1}', style: TextStyle(color: AppTheme.textSecondary(context, prefs), fontWeight: FontWeight.bold))),
-                      Expanded(flex: 22, child: _cell(r.nameCtrl, 'e.g. Khushi Fashion')),
+                      Expanded(flex: 22, child: _cell(r.nameCtrl, 'e.g. Khushi Fashion', focusNode: r.nameFocus)),
                       Expanded(
                         flex: 14,
                         child: Padding(
@@ -466,8 +476,8 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
     );
   }
 
-  Widget _cell(TextEditingController ctrl, String hint) => Padding(
+  Widget _cell(TextEditingController ctrl, String hint, {FocusNode? focusNode}) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 5),
-        child: TextField(controller: ctrl, decoration: InputDecoration(hintText: hint)),
+        child: TextField(controller: ctrl, focusNode: focusNode, decoration: InputDecoration(hintText: hint)),
       );
 }
