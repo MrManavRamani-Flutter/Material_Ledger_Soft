@@ -14,23 +14,24 @@ import '../../providers/material_state.dart';
 class _SpRow {
   final int? existingId;
   final int? existingProductId;
-  String category;
-  bool categoryOverridden = false;
   final nameCtrl = TextEditingController();
   final rateCtrl = TextEditingController();
   final unitCtrl = TextEditingController();
   final mmCtrl = TextEditingController();
   final mtrCtrl = TextEditingController();
 
-  _SpRow({this.existingId, this.existingProductId, this.category = AppStrings.catSequence}) {
-    unitCtrl.text = CategorySpecs.defaultUnit(category);
+  _SpRow({this.existingId, this.existingProductId, String defaultUnit = 'firka'}) {
+    unitCtrl.text = defaultUnit;
   }
 
   factory _SpRow.fromExisting(SupplierProductModel sp) {
-    final r = _SpRow(existingId: sp.id, existingProductId: sp.productId, category: sp.category);
+    final r = _SpRow(
+      existingId: sp.id,
+      existingProductId: sp.productId,
+      defaultUnit: sp.unit,
+    );
     r.nameCtrl.text = sp.productName;
     r.rateCtrl.text = sp.rate.toStringAsFixed(2);
-    r.unitCtrl.text = sp.unit;
     r.mmCtrl.text = sp.mm > 0 ? '${sp.mm}' : '';
     r.mtrCtrl.text = sp.mtr > 0 ? '${sp.mtr}' : '';
     return r;
@@ -45,7 +46,8 @@ class _SpRow {
   }
 }
 
-/// Multi-Item Add / Single Edit Supplier Product screen (always linked to a Supplier).
+/// Multi-Item Add / Single Edit Supplier Product screen.
+/// Category is determined at the Supplier level (top bar) so every row stays clean.
 class SupplierProductBatchScreen extends StatefulWidget {
   final String? lockedSupplier;
   final SupplierProductModel? existingProduct;
@@ -57,7 +59,7 @@ class SupplierProductBatchScreen extends StatefulWidget {
 
 class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen> {
   String _supplier = '';
-  String _defaultCategory = AppStrings.catSequence;
+  String _category = AppStrings.catSequence;
   final List<_SpRow> _rows = [];
   bool _saving = false;
 
@@ -69,14 +71,16 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
     final state = context.read<LedgerState>();
     if (widget.existingProduct != null) {
       _supplier = widget.existingProduct!.supplierName;
+      _category = widget.existingProduct!.category;
       _rows.add(_SpRow.fromExisting(widget.existingProduct!));
     } else {
       _supplier = widget.lockedSupplier ?? state.activeSuppliers.firstOrNull?.name ?? '';
-      _defaultCategory = state.supplierPrimaryCategory(_supplier);
+      _category = state.supplierPrimaryCategory(_supplier);
+      final unit = CategorySpecs.defaultUnit(_category);
       _rows.addAll([
-        _SpRow(category: _defaultCategory),
-        _SpRow(category: _defaultCategory),
-        _SpRow(category: _defaultCategory),
+        _SpRow(defaultUnit: unit),
+        _SpRow(defaultUnit: unit),
+        _SpRow(defaultUnit: unit),
       ]);
     }
   }
@@ -89,14 +93,13 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
     super.dispose();
   }
 
-  void _applyDefaultCategoryToRows(String nextCat) {
-    _defaultCategory = nextCat;
+  void _setCategory(String nextCat) {
+    final oldDefault = CategorySpecs.defaultUnit(_category);
+    final newDefault = CategorySpecs.defaultUnit(nextCat);
+    _category = nextCat;
     for (final r in _rows) {
-      if (r.categoryOverridden) continue;
-      final oldDefault = CategorySpecs.defaultUnit(r.category);
-      r.category = nextCat;
       if (r.unitCtrl.text.trim().isEmpty || r.unitCtrl.text.trim() == oldDefault) {
-        r.unitCtrl.text = CategorySpecs.defaultUnit(nextCat);
+        r.unitCtrl.text = newDefault;
       }
       if (!CategorySpecs.usesMm(nextCat)) r.mmCtrl.clear();
       if (!CategorySpecs.usesMtr(nextCat)) r.mtrCtrl.clear();
@@ -127,15 +130,19 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
 
     setState(() => _saving = true);
     try {
+      final useMm = CategorySpecs.usesMm(_category);
+      final useMtr = CategorySpecs.usesMtr(_category);
+      final fallbackUnit = CategorySpecs.defaultUnit(_category);
+
       for (final r in valid) {
         final rate = double.tryParse(r.rateCtrl.text.trim()) ?? 0.0;
-        final mm = CategorySpecs.usesMm(r.category) ? (double.tryParse(r.mmCtrl.text.trim()) ?? 0.0) : 0.0;
-        final mtr = CategorySpecs.usesMtr(r.category) ? (double.tryParse(r.mtrCtrl.text.trim()) ?? 0.0) : 0.0;
-        final unit = r.unitCtrl.text.trim().isEmpty ? CategorySpecs.defaultUnit(r.category) : r.unitCtrl.text.trim();
+        final mm = useMm ? (double.tryParse(r.mmCtrl.text.trim()) ?? 0.0) : 0.0;
+        final mtr = useMtr ? (double.tryParse(r.mtrCtrl.text.trim()) ?? 0.0) : 0.0;
+        final unit = r.unitCtrl.text.trim().isEmpty ? fallbackUnit : r.unitCtrl.text.trim();
         final prodId = await state.saveProduct(MaterialProduct(
           id: r.existingProductId,
           name: r.nameCtrl.text.trim(),
-          category: r.category,
+          category: _category,
           defaultRate: rate,
           unit: unit,
           defaultMm: mm,
@@ -146,7 +153,7 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
           supplierName: _supplier,
           productId: prodId,
           productName: r.nameCtrl.text.trim(),
-          category: r.category,
+          category: _category,
           rate: rate,
           unit: unit,
           mm: mm,
@@ -157,7 +164,7 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
       Navigator.pop(context, true);
       AppSnackBar.showSuccess(
         context,
-        message: _isEdit ? 'Product updated for $_supplier.' : 'Added ${valid.length} product(s) for $_supplier.',
+        message: _isEdit ? 'Product updated for $_supplier.' : 'Added ${valid.length} $_category product(s) for $_supplier.',
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -172,13 +179,16 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
     final suppliers = state.activeSuppliers.map((s) => s.name).toList();
     if (_supplier.isNotEmpty && !suppliers.contains(_supplier)) suppliers.insert(0, _supplier);
 
+    final showMm = CategorySpecs.usesMm(_category);
+    final showMtr = CategorySpecs.usesMtr(_category);
+
     return Scaffold(
       backgroundColor: AppTheme.scaffoldBg(context, prefs),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Column(
           children: [
-            // Single Clean Header Bar
+            // Clean Header Bar
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
@@ -214,7 +224,7 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
                     children: [
                       if (!_isEdit)
                         OutlinedButton.icon(
-                          onPressed: () => setState(() => _rows.add(_SpRow(category: _defaultCategory))),
+                          onPressed: () => setState(() => _rows.add(_SpRow(defaultUnit: CategorySpecs.defaultUnit(_category)))),
                           icon: const Icon(Icons.add_rounded, size: 16),
                           label: const Text('Add Row'),
                         ),
@@ -234,62 +244,75 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
               ),
             ),
             const SizedBox(height: 12),
-            // Supplier & Default Category Selector
-            if (!_isEdit)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppTheme.cardBg(context, prefs),
-                  borderRadius: BorderRadius.circular(prefs.borderRadius),
-                  border: Border.all(color: AppTheme.border(context, prefs)),
-                ),
-                child: Wrap(
-                  spacing: 16,
-                  runSpacing: 12,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: 320,
-                      child: widget.lockedSupplier != null
-                          ? Text('Supplier: ${widget.lockedSupplier}', style: TextStyle(fontSize: AppTheme.scaled(14, prefs, context), fontWeight: FontWeight.w800, color: accent))
-                          : AppDropdown<String>(
-                              label: AppStrings.colSupplier,
-                              value: suppliers.contains(_supplier) ? _supplier : (suppliers.firstOrNull ?? ''),
-                              prefs: prefs,
-                              items: suppliers.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                              onChanged: (v) => setState(() {
-                                _supplier = v ?? _supplier;
-                                _applyDefaultCategoryToRows(state.supplierPrimaryCategory(_supplier));
-                              }),
-                            ),
-                    ),
-                    SizedBox(
-                      width: 220,
-                      child: AppDropdown<String>(
-                        label: 'Default Category (All Rows)',
-                        value: _defaultCategory,
-                        prefs: prefs,
-                        items: const [
-                          DropdownMenuItem(value: AppStrings.catSequence, child: Text(AppStrings.catSequence)),
-                          DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
-                          DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
-                        ],
-                        onChanged: (v) {
-                          if (v == null) return;
-                          setState(() {
-                            for (final r in _rows) {
-                              if (r.nameCtrl.text.trim().isEmpty) r.categoryOverridden = false;
-                            }
-                            _applyDefaultCategoryToRows(v);
-                          });
-                        },
-                      ),
-                    ),
-                  ],
-                ),
+            // Supplier & Single Category Selector Bar
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: AppTheme.cardBg(context, prefs),
+                borderRadius: BorderRadius.circular(prefs.borderRadius),
+                border: Border.all(color: AppTheme.border(context, prefs)),
               ),
-            if (!_isEdit) const SizedBox(height: 12),
+              child: Wrap(
+                spacing: 16,
+                runSpacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.storefront_rounded, size: 18, color: accent),
+                      const SizedBox(width: 8),
+                      if (_isEdit || widget.lockedSupplier != null)
+                        Text(
+                          'Supplier: $_supplier',
+                          style: TextStyle(fontSize: AppTheme.scaled(14, prefs, context), fontWeight: FontWeight.w800, color: accent),
+                        )
+                      else
+                        SizedBox(
+                          width: 300,
+                          child: AppDropdown<String>(
+                            label: AppStrings.colSupplier,
+                            value: suppliers.contains(_supplier) ? _supplier : (suppliers.firstOrNull ?? ''),
+                            prefs: prefs,
+                            items: suppliers.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                            onChanged: (v) => setState(() {
+                              _supplier = v ?? _supplier;
+                              _setCategory(state.supplierPrimaryCategory(_supplier));
+                            }),
+                          ),
+                        ),
+                    ],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Supplier Category:',
+                        style: TextStyle(
+                          fontSize: AppTheme.scaled(12, prefs, context),
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.textSecondary(context, prefs),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      SegmentedButton<String>(
+                        segments: const [
+                          ButtonSegment(value: AppStrings.catSequence, label: Text(AppStrings.catSequence)),
+                          ButtonSegment(value: AppStrings.catBeads, label: Text(AppStrings.catBeads)),
+                          ButtonSegment(value: AppStrings.catThread, label: Text(AppStrings.catThread)),
+                        ],
+                        selected: {_category},
+                        onSelectionChanged: (sel) => setState(() => _setCategory(sel.first)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            // Clean Product Table (No per-row Category clutter)
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
@@ -300,7 +323,7 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
                 child: Column(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                       decoration: BoxDecoration(
                         color: AppTheme.surfaceSubtle(context, prefs),
                         borderRadius: BorderRadius.vertical(top: Radius.circular(prefs.borderRadius)),
@@ -308,15 +331,13 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
                       ),
                       child: Row(
                         children: [
-                          const Expanded(flex: 14, child: Text('Category', style: TextStyle(fontWeight: FontWeight.bold))),
-                          const Expanded(flex: 28, child: Text('Product Name *', style: TextStyle(fontWeight: FontWeight.bold))),
-                          const Expanded(flex: 12, child: Text('Fixed Rate (₹)', style: TextStyle(fontWeight: FontWeight.bold))),
-                          const Expanded(flex: 12, child: Text('Unit', style: TextStyle(fontWeight: FontWeight.bold))),
-                          if (_rows.any((r) => CategorySpecs.usesMm(r.category)))
-                            const Expanded(flex: 10, child: Text('MM', style: TextStyle(fontWeight: FontWeight.bold))),
-                          if (_rows.any((r) => CategorySpecs.usesMtr(r.category)))
-                            const Expanded(flex: 10, child: Text('Mtr', style: TextStyle(fontWeight: FontWeight.bold))),
-                          const SizedBox(width: 40, child: Text('Del', style: TextStyle(fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
+                          const SizedBox(width: 34, child: Text('#', style: TextStyle(fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
+                          const Expanded(flex: 38, child: Text('Product Name *', style: TextStyle(fontWeight: FontWeight.bold))),
+                          const Expanded(flex: 16, child: Text('Fixed Rate (₹)', style: TextStyle(fontWeight: FontWeight.bold))),
+                          const Expanded(flex: 14, child: Text('Unit', style: TextStyle(fontWeight: FontWeight.bold))),
+                          if (showMm) const Expanded(flex: 10, child: Text('MM', style: TextStyle(fontWeight: FontWeight.bold))),
+                          if (showMtr) const Expanded(flex: 10, child: Text('Mtr', style: TextStyle(fontWeight: FontWeight.bold))),
+                          const SizedBox(width: 44, child: Text('Del', style: TextStyle(fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
                         ],
                       ),
                     ),
@@ -326,11 +347,9 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
                         itemCount: _rows.length,
                         itemBuilder: (_, idx) {
                           final r = _rows[idx];
-                          final showMmCol = _rows.any((x) => CategorySpecs.usesMm(x.category));
-                          final showMtrCol = _rows.any((x) => CategorySpecs.usesMtr(x.category));
                           return Container(
                             margin: const EdgeInsets.only(bottom: 8),
-                            padding: const EdgeInsets.all(8),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                             decoration: BoxDecoration(
                               color: AppTheme.surfaceSubtle(context, prefs).withValues(alpha: 0.55),
                               border: Border.all(color: AppTheme.border(context, prefs)),
@@ -338,54 +357,21 @@ class _SupplierProductBatchScreenState extends State<SupplierProductBatchScreen>
                             ),
                             child: Row(
                               children: [
-                                Expanded(
-                                  flex: 14,
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                                    child: DropdownButtonFormField<String>(
-                                      key: ValueKey('sp_cat_${idx}_${r.category}'),
-                                      initialValue: r.category,
-                                      isExpanded: true,
-                                      dropdownColor: AppTheme.cardBg(context, prefs),
-                                      decoration: const InputDecoration(isDense: true),
-                                      items: const [
-                                        DropdownMenuItem(value: AppStrings.catSequence, child: Text(AppStrings.catSequence)),
-                                        DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
-                                        DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
-                                      ],
-                                      onChanged: (v) => setState(() {
-                                        final nextCat = v ?? r.category;
-                                        final oldDefault = CategorySpecs.defaultUnit(r.category);
-                                        r.category = nextCat;
-                                        r.categoryOverridden = true;
-                                        if (r.unitCtrl.text.trim().isEmpty || r.unitCtrl.text.trim() == oldDefault) {
-                                          r.unitCtrl.text = CategorySpecs.defaultUnit(nextCat);
-                                        }
-                                        if (!CategorySpecs.usesMm(nextCat)) r.mmCtrl.clear();
-                                        if (!CategorySpecs.usesMtr(nextCat)) r.mtrCtrl.clear();
-                                      }),
-                                    ),
+                                SizedBox(
+                                  width: 34,
+                                  child: Text(
+                                    '${idx + 1}',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textSecondary(context, prefs)),
                                   ),
                                 ),
-                                Expanded(flex: 28, child: _tf(r.nameCtrl, 'Product Name *')),
-                                Expanded(flex: 12, child: _tf(r.rateCtrl, 'Fixed Rate (₹)')),
-                                Expanded(flex: 12, child: _tf(r.unitCtrl, 'Unit')),
-                                if (showMmCol)
-                                  Expanded(
-                                    flex: 10,
-                                    child: CategorySpecs.usesMm(r.category)
-                                        ? _tf(r.mmCtrl, 'MM')
-                                        : Center(child: Text('-', style: TextStyle(color: AppTheme.textSecondary(context, prefs)))),
-                                  ),
-                                if (showMtrCol)
-                                  Expanded(
-                                    flex: 10,
-                                    child: CategorySpecs.usesMtr(r.category)
-                                        ? _tf(r.mtrCtrl, 'Mtr')
-                                        : Center(child: Text('-', style: TextStyle(color: AppTheme.textSecondary(context, prefs)))),
-                                  ),
+                                Expanded(flex: 38, child: _tf(r.nameCtrl, 'Product Name *')),
+                                Expanded(flex: 16, child: _tf(r.rateCtrl, 'Fixed Rate (₹)')),
+                                Expanded(flex: 14, child: _tf(r.unitCtrl, 'Unit')),
+                                if (showMm) Expanded(flex: 10, child: _tf(r.mmCtrl, 'MM')),
+                                if (showMtr) Expanded(flex: 10, child: _tf(r.mtrCtrl, 'Mtr')),
                                 SizedBox(
-                                  width: 40,
+                                  width: 44,
                                   child: IconButton(
                                     icon: const Icon(Icons.delete_outline, color: AppTheme.dangerRed, size: 18),
                                     onPressed: (_isEdit || _rows.length <= 1) ? null : () => setState(() => _rows.removeAt(idx).dispose()),
