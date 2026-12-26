@@ -108,13 +108,13 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final prefs = context.watch<LedgerState>().prefs;
     final accent = AppTheme.parseColor(prefs.accentColorHex);
-    const pages = [
-      ChallansScreen(),
-      ChallanFormScreen(isEmbeddedTab: true),
-      SuppliersCatalogScreen(),
-      PdfReportsScreen(),
-      BackupRestoreScreen(),
-      SettingsScreen(),
+    final pages = [
+      ChallansScreen(onAddChallan: () => setState(() => _index = 1)),
+      const ChallanFormScreen(isEmbeddedTab: true),
+      const SuppliersCatalogScreen(),
+      const PdfReportsScreen(),
+      const BackupRestoreScreen(),
+      const SettingsScreen(),
     ];
 
     NavigationRailDestination navItem(IconData icon, IconData activeIcon, String label, ShortcutAction action, int number) {

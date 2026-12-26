@@ -26,7 +26,8 @@ import 'material_form_screen.dart';
 /// Modern responsive Challan Register with KPI cards, status tabs,
 /// Supplier/Category/Date filters, sorting, PDF/Excel export, and full CRUD.
 class ChallansScreen extends StatefulWidget {
-  const ChallansScreen({super.key});
+  final VoidCallback? onAddChallan;
+  const ChallansScreen({super.key, this.onAddChallan});
 
   @override
   State<ChallansScreen> createState() => _ChallansScreenState();
@@ -179,7 +180,9 @@ class _ChallansScreenState extends State<ChallansScreen> {
         AppShortcuts.action(
           prefs,
           ShortcutAction.newItem,
-          () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChallanFormScreen())),
+          () => widget.onAddChallan != null
+              ? widget.onAddChallan!()
+              : Navigator.push(context, MaterialPageRoute(builder: (_) => const ChallanFormScreen())),
         ),
         if (allFilteredItems.isNotEmpty)
           AppShortcuts.action(
@@ -263,7 +266,9 @@ class _ChallansScreenState extends State<ChallansScreen> {
                         ),
                       ),
                       ElevatedButton.icon(
-                        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChallanFormScreen())),
+                        onPressed: () => widget.onAddChallan != null
+                            ? widget.onAddChallan!()
+                            : Navigator.push(context, MaterialPageRoute(builder: (_) => const ChallanFormScreen())),
                         icon: const Icon(Icons.add_rounded, size: 16),
                         label: ShortcutButtonLabel(text: 'Add Challan', action: ShortcutAction.newItem, prefs: prefs, onAccent: true),
                         style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: AppTheme.contrastText(accent)),
