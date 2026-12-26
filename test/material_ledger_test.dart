@@ -9,6 +9,7 @@ import 'package:material_ledger/core/widgets/app_shortcuts.dart';
 import 'package:material_ledger/models/app_preferences.dart';
 import 'package:material_ledger/models/material_entry.dart';
 import 'package:material_ledger/models/supplier_model.dart';
+import 'package:material_ledger/models/supplier_product.dart';
 import 'package:material_ledger/providers/material_state.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -275,5 +276,67 @@ void main() {
     expect(CategorySpecs.formatRate(0.36), '0.36');
     expect(CategorySpecs.formatRate(100.0), '100.00');
     expect(CategorySpecs.formatRate(0.1), '0.10');
+  });
+
+  test('Updating 0-rate supplier product updates 0-rate challan items without touching custom non-zero rates', () async {
+    final state = LedgerState();
+    await state.initialize();
+
+    await state.saveSupplierProduct(SupplierProductModel(
+      supplierName: 'KHUSHI FASHION',
+      productName: 'ZERO RATE SEQ',
+      category: AppStrings.catSequence,
+      rate: 0.0,
+      unit: 'firka',
+      mm: 3.0,
+    ));
+
+    // One challan item with rate 0, one with custom non-zero rate 0.50
+    await state.saveChallan(
+      items: [
+        MaterialEntry(
+          challanNo: 'CH-ZERO-1',
+          supplierName: 'KHUSHI FASHION',
+          date: DateTime(2026, 12, 26),
+          category: AppStrings.catSequence,
+          productName: 'ZERO RATE SEQ',
+          mtr: 250.0,
+          qty: 4.0,
+          rate: 0.0,
+          amount: 0.0,
+        ),
+        MaterialEntry(
+          challanNo: 'CH-ZERO-2',
+          supplierName: 'KHUSHI FASHION',
+          date: DateTime(2026, 12, 26),
+          category: AppStrings.catSequence,
+          productName: 'ZERO RATE SEQ',
+          mtr: 250.0,
+          qty: 4.0,
+          rate: 0.50,
+          amount: 500.0,
+        ),
+      ],
+    );
+
+    final sp = state.supplierProducts.firstWhere((p) => p.productName == 'ZERO RATE SEQ');
+    await state.saveSupplierProduct(SupplierProductModel(
+      id: sp.id,
+      supplierName: sp.supplierName,
+      productId: sp.productId,
+      productName: sp.productName,
+      category: sp.category,
+      rate: 0.36,
+      unit: sp.unit,
+      mm: sp.mm,
+      mtr: sp.mtr,
+    ));
+
+    final updatedZero = state.items.firstWhere((m) => m.challanNo == 'CH-ZERO-1');
+    final untouchedCustom = state.items.firstWhere((m) => m.challanNo == 'CH-ZERO-2');
+    expect(updatedZero.rate, closeTo(0.36, 0.001));
+    expect(updatedZero.amount, closeTo(360.0, 0.01)); // 250 * 0.36 * 4
+    expect(untouchedCustom.rate, closeTo(0.50, 0.001));
+    expect(untouchedCustom.amount, closeTo(500.0, 0.01));
   });
 }

@@ -12,6 +12,7 @@ import '../../models/supplier_model.dart';
 import '../../models/supplier_product.dart';
 import '../../models/trash_entry.dart';
 import '../constants/app_strings.dart';
+import '../utils/category_specs.dart';
 import '../utils/date_parse_utils.dart';
 import 'schema/db_schema.dart';
 
@@ -467,11 +468,46 @@ class AppDatabase {
   Future<int> saveSupplierProduct(SupplierProductModel sp) async {
     final db = await database;
     final map = sp.toMap();
-    if (sp.id == null) {
-      return db.insert(DbTables.supplierProducts, map);
-    }
-    await db.update(DbTables.supplierProducts, map, where: '${SupplierProductCols.id} = ?', whereArgs: [sp.id]);
-    return sp.id!;
+    return db.transaction((txn) async {
+      final int id;
+      if (sp.id == null) {
+        id = await txn.insert(DbTables.supplierProducts, map);
+      } else {
+        await txn.update(DbTables.supplierProducts, map, where: '${SupplierProductCols.id} = ?', whereArgs: [sp.id]);
+        id = sp.id!;
+      }
+
+      // If the product now has a rate > 0, auto-fill any existing Challan items
+      // for this supplier + product whose rate is still 0 (leaving non-zero rates untouched).
+      if (sp.rate > 0) {
+        final zeroRows = await txn.query(
+          DbTables.materialItems,
+          where:
+              'UPPER(TRIM(${MaterialCols.supplierName})) = UPPER(?) AND UPPER(TRIM(${MaterialCols.productName})) = UPPER(?) AND ${MaterialCols.rate} <= 0',
+          whereArgs: [sp.supplierName.trim(), sp.productName.trim()],
+        );
+        for (final r in zeroRows) {
+          final item = MaterialEntry.fromMap(r);
+          final nextAmount = CategorySpecs.calculateAmount(
+            category: item.category,
+            mtr: item.mtr,
+            qty: item.qty,
+            rate: sp.rate,
+          );
+          await txn.update(
+            DbTables.materialItems,
+            {
+              MaterialCols.rate: sp.rate,
+              MaterialCols.amount: nextAmount,
+              MaterialCols.paymentStatus: MaterialEntry.deriveStatus(nextAmount, item.paidAmount),
+            },
+            where: '${MaterialCols.id} = ?',
+            whereArgs: [item.id],
+          );
+        }
+      }
+      return id;
+    });
   }
 
   Future<void> deleteSupplierProduct(int id) async {

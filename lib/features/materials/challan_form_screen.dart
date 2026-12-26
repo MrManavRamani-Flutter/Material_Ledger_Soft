@@ -47,7 +47,7 @@ class _ChallanItemDraft {
     d.mmCtrl.text = e.mm > 0 ? '${e.mm}' : '';
     d.mtrCtrl.text = e.mtr > 0 ? '${e.mtr}' : '';
     d.qtyCtrl.text = '${e.qty}';
-    d.rateCtrl.text = CategorySpecs.formatRate(e.rate);
+    d.rateCtrl.text = e.rate > 0 ? CategorySpecs.formatRate(e.rate) : '';
     d.notesCtrl.text = e.notes;
     d.rateLocked = e.rate > 0;
     return d;
@@ -138,10 +138,10 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
   }
 
   void _applyProductSuggestion(_ChallanItemDraft row, String productName, LedgerState state) {
-    // When editing an existing challan row and keeping the same product, preserve the challan's own saved rate/specs.
+    // When editing an existing challan row and keeping the same product, preserve the challan's own non-zero saved rate.
     if (row.isExistingRow &&
         productName.trim().toUpperCase() == row.originalProductName &&
-        row.rateCtrl.text.trim().isNotEmpty) {
+        row.rate > 0) {
       return;
     }
     final sp = state.supplierProducts
