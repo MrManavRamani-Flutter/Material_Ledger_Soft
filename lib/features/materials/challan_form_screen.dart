@@ -30,7 +30,7 @@ class _ChallanItemDraft {
   final typeCtrl = TextEditingController();
   final mmCtrl = TextEditingController();
   final mtrCtrl = TextEditingController();
-  final qtyCtrl = TextEditingController(text: '1');
+  final qtyCtrl = TextEditingController();
   final rateCtrl = TextEditingController();
   final notesCtrl = TextEditingController();
   bool rateLocked = false;
@@ -153,7 +153,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
       _category = sp.category;
       row.typeCtrl.text = sp.unit;
       row.mmCtrl.text = CategorySpecs.usesMm(_category) && sp.mm > 0 ? '${sp.mm}' : '';
-      row.mtrCtrl.text = CategorySpecs.usesMtr(_category) && sp.mtr > 0 ? '${sp.mtr}' : '';
+      row.mtrCtrl.clear();
       row.rateCtrl.text = CategorySpecs.formatRate(sp.rate);
       row.rateLocked = sp.rate > 0;
       setState(() {});

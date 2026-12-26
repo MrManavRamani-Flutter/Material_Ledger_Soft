@@ -23,7 +23,7 @@ class _BatchMaterialRow {
   final typeCtrl = TextEditingController();
   final mmCtrl = TextEditingController();
   final mtrCtrl = TextEditingController();
-  final qtyCtrl = TextEditingController(text: '1');
+  final qtyCtrl = TextEditingController();
   final rateCtrl = TextEditingController();
   final notesCtrl = TextEditingController();
   bool rateLocked = true; // Locks 1-meter / fixed catalog rate so Qty/Mtr edits never overwrite it
@@ -97,7 +97,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
       _category = sp.category;
       row.typeCtrl.text = sp.unit;
       row.mmCtrl.text = CategorySpecs.usesMm(_category) && sp.mm > 0 ? '${sp.mm}' : '';
-      row.mtrCtrl.text = CategorySpecs.usesMtr(_category) && sp.mtr > 0 ? '${sp.mtr}' : '';
+      row.mtrCtrl.clear();
       row.rateCtrl.text = CategorySpecs.formatRate(sp.rate);
       row.rateLocked = sp.rate > 0;
       setState(() {});
@@ -108,7 +108,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
       _category = prod.category;
       row.typeCtrl.text = prod.unit;
       row.mmCtrl.text = CategorySpecs.usesMm(_category) && prod.defaultMm > 0 ? '${prod.defaultMm}' : '';
-      row.mtrCtrl.text = CategorySpecs.usesMtr(_category) && prod.defaultMtr > 0 ? '${prod.defaultMtr}' : '';
+      row.mtrCtrl.clear();
       row.rateCtrl.text = CategorySpecs.formatRate(prod.defaultRate);
       row.rateLocked = prod.defaultRate > 0;
       setState(() {});
