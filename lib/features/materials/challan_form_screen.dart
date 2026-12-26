@@ -17,6 +17,7 @@ import '../../core/widgets/app_stat_chip.dart';
 import '../../core/widgets/app_status_badge.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/category_segmented_selector.dart';
+import '../../core/widgets/product_unit_badge.dart';
 import '../../models/material_entry.dart';
 import '../../providers/material_state.dart';
 import '../suppliers/supplier_product_batch_screen.dart';
@@ -277,15 +278,16 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
     if (!availableCats.contains(_category)) {
       _category = availableCats.first;
     }
-    final productSuggestions = state.supplierProducts
+    final matchingProducts = state.supplierProducts
         .where((sp) =>
             _supplier.isNotEmpty &&
             sp.supplierName.toLowerCase() == _supplier.toLowerCase() &&
             sp.category == _category)
-        .map((sp) => sp.productName)
-        .toSet()
-        .toList()
-      ..sort();
+        .toList();
+    final productUnitMap = <String, String>{
+      for (final sp in matchingProducts) sp.productName.toUpperCase(): sp.unit,
+    };
+    final productSuggestions = matchingProducts.map((sp) => sp.productName).toSet().toList()..sort();
 
     final grandTotal = _rows.fold<double>(0.0, (s, r) => s + r.amountFor(_category));
     final paidVal = (double.tryParse(_paidCtrl.text.trim()) ?? 0.0).clamp(0.0, grandTotal);
@@ -574,15 +576,14 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                       child: Row(
                         children: [
                           const SizedBox(width: 28, child: Text('#', style: TextStyle(fontWeight: FontWeight.bold))),
-                          const Expanded(flex: 28, child: Text('Product (Supplier Linked)', style: TextStyle(fontWeight: FontWeight.bold))),
-                          const Expanded(flex: 13, child: Text('Type / Color', style: TextStyle(fontWeight: FontWeight.bold))),
+                          const Expanded(flex: 36, child: Text('Product (Unit)', style: TextStyle(fontWeight: FontWeight.bold))),
                           if (CategorySpecs.usesMm(_category))
-                            const Expanded(flex: 8, child: Text('MM', style: TextStyle(fontWeight: FontWeight.bold))),
+                            const Expanded(flex: 9, child: Text('MM', style: TextStyle(fontWeight: FontWeight.bold))),
                           if (CategorySpecs.usesMtr(_category))
-                            const Expanded(flex: 8, child: Text('Mtr', style: TextStyle(fontWeight: FontWeight.bold))),
-                          const Expanded(flex: 9, child: Text('Qty', style: TextStyle(fontWeight: FontWeight.bold))),
-                          const Expanded(flex: 13, child: Text('Rate', style: TextStyle(fontWeight: FontWeight.bold))),
-                          const Expanded(flex: 11, child: Text('Amount', style: TextStyle(fontWeight: FontWeight.bold))),
+                            const Expanded(flex: 9, child: Text('Mtr', style: TextStyle(fontWeight: FontWeight.bold))),
+                          const Expanded(flex: 10, child: Text('Qty', style: TextStyle(fontWeight: FontWeight.bold))),
+                          const Expanded(flex: 14, child: Text('Rate', style: TextStyle(fontWeight: FontWeight.bold))),
+                          const Expanded(flex: 12, child: Text('Amount', style: TextStyle(fontWeight: FontWeight.bold))),
                           const SizedBox(width: 40, child: Text('Del', style: TextStyle(fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
                         ],
                       ),
@@ -613,15 +614,26 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                                   child: Text('${idx + 1}', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textSecondary(context, prefs))),
                                 ),
                                 Expanded(
-                                  flex: 28,
+                                  flex: 36,
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(horizontal: 4),
                                     child: Autocomplete<String>(
                                       optionsBuilder: (tv) {
                                         final q = tv.text.trim().toLowerCase();
                                         if (q.isEmpty) return productSuggestions;
-                                        return productSuggestions.where((p) => p.toLowerCase().contains(q));
+                                        return productSuggestions.where((p) {
+                                          final u = (productUnitMap[p.toUpperCase()] ?? '').toLowerCase();
+                                          return p.toLowerCase().contains(q) || u.contains(q);
+                                        });
                                       },
+                                      optionsViewBuilder: (ctx, onSel, opts) => buildProductUnitOptionsView(
+                                        context: ctx,
+                                        onSelected: onSel,
+                                        options: opts,
+                                        unitMap: productUnitMap,
+                                        prefs: prefs,
+                                        accent: accent,
+                                      ),
                                       onSelected: (sel) {
                                         r.productCtrl.text = sel;
                                         _applyProductSuggestion(r, sel, state);
@@ -645,35 +657,26 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                                           onChanged: (v) => r.productCtrl.text = v,
                                           onSubmitted: (_) => onSubmit(),
                                           decoration: InputDecoration(
-                                            hintText: productSuggestions.isEmpty ? 'No linked products' : 'Select or type product...',
+                                            hintText: productSuggestions.isEmpty ? 'No linked products' : 'Search product or unit...',
+                                            suffixIcon: ProductUnitBadge(unit: r.typeCtrl.text, prefs: prefs, accent: accent),
                                           ),
                                         );
                                       },
                                     ),
                                   ),
                                 ),
-                                Expanded(
-                                  flex: 13,
-                                  child: r.typeLocked
-                                      ? Focus(
-                                          skipTraversal: true,
-                                          descendantsAreFocusable: false,
-                                          child: _cellField(r.typeCtrl, 'Type', readOnly: true),
-                                        )
-                                      : _cellField(r.typeCtrl, 'Type', onRowMove: (d) => moveRowFrom(idx, d)),
-                                ),
                                 if (showMmCol)
                                   Expanded(
-                                    flex: 8,
+                                    flex: 9,
                                     child: _cellField(r.mmCtrl, 'mm', focusNode: r.mmFocus, onChanged: (_) => setState(() {}), onRowMove: (d) => moveRowFrom(idx, d)),
                                   ),
                                 if (showMtrCol)
                                   Expanded(
-                                    flex: 8,
+                                    flex: 9,
                                     child: _cellField(r.mtrCtrl, 'mtr', focusNode: r.mtrFocus, onChanged: (_) => setState(() {}), onRowMove: (d) => moveRowFrom(idx, d)),
                                   ),
                                 Expanded(
-                                  flex: 9,
+                                  flex: 10,
                                   child: _cellField(
                                     r.qtyCtrl,
                                     'Qty',

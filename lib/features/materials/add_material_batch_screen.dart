@@ -13,6 +13,7 @@ import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/category_segmented_selector.dart';
+import '../../core/widgets/product_unit_badge.dart';
 import '../../models/material_entry.dart';
 import '../../providers/material_state.dart';
 
@@ -187,15 +188,20 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
     if (!availableCats.contains(_category)) {
       _category = availableCats.first;
     }
+    final matchingSp = state.supplierProducts
+        .where((sp) =>
+            _supplier.isNotEmpty &&
+            sp.supplierName.toLowerCase() == _supplier.toLowerCase() &&
+            sp.category == _category)
+        .toList();
+    final productUnitMap = <String, String>{
+      if (_supplier.isNotEmpty)
+        for (final sp in matchingSp) sp.productName.toUpperCase(): sp.unit
+      else
+        for (final p in state.products.where((p) => p.category == _category)) p.name.toUpperCase(): p.unit,
+    };
     final productSuggestions = _supplier.isNotEmpty
-        ? (state.supplierProducts
-            .where((sp) =>
-                sp.supplierName.toLowerCase() == _supplier.toLowerCase() &&
-                sp.category == _category)
-            .map((sp) => sp.productName)
-            .toSet()
-            .toList()
-          ..sort())
+        ? (matchingSp.map((sp) => sp.productName).toSet().toList()..sort())
         : (state.products.where((p) => p.category == _category).map((p) => p.name).toSet().toList()..sort());
     final grandTotal = _rows.fold<double>(0.0, (s, r) => s + r.amountFor(_category));
 
@@ -361,21 +367,20 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
             color: AppTheme.surfaceSubtle(context, prefs),
             child: Row(
               children: [
-                const Expanded(flex: 26, child: Text('Product (Auto-Suggest)', style: TextStyle(fontWeight: FontWeight.bold))),
-                const Expanded(flex: 14, child: Text('Type / Color', style: TextStyle(fontWeight: FontWeight.bold))),
+                const Expanded(flex: 35, child: Text('Product (Unit)', style: TextStyle(fontWeight: FontWeight.bold))),
                 if (CategorySpecs.usesMm(_category))
-                  const Expanded(flex: 8, child: Text('MM', style: TextStyle(fontWeight: FontWeight.bold))),
+                  const Expanded(flex: 9, child: Text('MM', style: TextStyle(fontWeight: FontWeight.bold))),
                 if (CategorySpecs.usesMtr(_category))
-                  const Expanded(flex: 8, child: Text('Mtr', style: TextStyle(fontWeight: FontWeight.bold))),
-                const Expanded(flex: 9, child: Text('Qty', style: TextStyle(fontWeight: FontWeight.bold))),
+                  const Expanded(flex: 9, child: Text('Mtr', style: TextStyle(fontWeight: FontWeight.bold))),
+                const Expanded(flex: 10, child: Text('Qty', style: TextStyle(fontWeight: FontWeight.bold))),
                 Expanded(
-                  flex: 13,
+                  flex: 14,
                   child: Text(
                     CategorySpecs.usesMtr(_category) ? '1-Mtr / Rate (Lock)' : 'Rate (Lock)',
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
-                const Expanded(flex: 11, child: Text('Amount', style: TextStyle(fontWeight: FontWeight.bold))),
+                const Expanded(flex: 12, child: Text('Amount', style: TextStyle(fontWeight: FontWeight.bold))),
                 const Expanded(flex: 8, child: Text('Action', style: TextStyle(fontWeight: FontWeight.bold))),
               ],
             ),
@@ -401,15 +406,26 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                   child: Row(
                     children: [
                       Expanded(
-                        flex: 26,
+                        flex: 35,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           child: Autocomplete<String>(
                             optionsBuilder: (tv) {
                               final q = tv.text.trim().toLowerCase();
                               if (q.isEmpty) return productSuggestions;
-                              return productSuggestions.where((p) => p.toLowerCase().contains(q));
+                              return productSuggestions.where((p) {
+                                final u = (productUnitMap[p.toUpperCase()] ?? '').toLowerCase();
+                                return p.toLowerCase().contains(q) || u.contains(q);
+                              });
                             },
+                            optionsViewBuilder: (ctx, onSel, opts) => buildProductUnitOptionsView(
+                              context: ctx,
+                              onSelected: onSel,
+                              options: opts,
+                              unitMap: productUnitMap,
+                              prefs: prefs,
+                              accent: accent,
+                            ),
                             onSelected: (sel) {
                               r.productCtrl.text = sel;
                               _applyProductSuggestion(r, sel, state);
@@ -433,36 +449,27 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                                 onChanged: (v) => r.productCtrl.text = v,
                                 onSubmitted: (_) => onSubmit(),
                                 decoration: InputDecoration(
-                                  hintText: productSuggestions.isEmpty ? 'No linked products' : 'Product name...',
+                                  hintText: productSuggestions.isEmpty ? 'No linked products' : 'Search product or unit...',
                                   isDense: true,
+                                  suffixIcon: ProductUnitBadge(unit: r.typeCtrl.text, prefs: prefs, accent: accent),
                                 ),
                               );
                             },
                           ),
                         ),
                       ),
-                      Expanded(
-                        flex: 14,
-                        child: r.typeLocked
-                            ? Focus(
-                                skipTraversal: true,
-                                descendantsAreFocusable: false,
-                                child: _cellField(r.typeCtrl, 'Type', readOnly: true),
-                              )
-                            : _cellField(r.typeCtrl, 'Type', onRowMove: (d) => moveRowFrom(idx, d)),
-                      ),
                       if (showMmCol)
                         Expanded(
-                          flex: 8,
+                          flex: 9,
                           child: _cellField(r.mmCtrl, 'mm', focusNode: r.mmFocus, onChanged: (_) => setState(() {}), onRowMove: (d) => moveRowFrom(idx, d)),
                         ),
                       if (showMtrCol)
                         Expanded(
-                          flex: 8,
+                          flex: 9,
                           child: _cellField(r.mtrCtrl, 'mtr', focusNode: r.mtrFocus, onChanged: (_) => setState(() {}), onRowMove: (d) => moveRowFrom(idx, d)),
                         ),
                       Expanded(
-                        flex: 9,
+                        flex: 10,
                         child: _cellField(
                           r.qtyCtrl,
                           'Qty',
@@ -489,7 +496,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                         ),
                       ),
                       Expanded(
-                        flex: 13,
+                        flex: 14,
                         child: Row(
                           children: [
                             Expanded(
@@ -542,7 +549,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                         ),
                       ),
                       Expanded(
-                        flex: 11,
+                        flex: 12,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 6),
                           child: Text('₹${r.amountFor(_category).toStringAsFixed(2)}', style: TextStyle(fontWeight: FontWeight.bold, color: accent)),

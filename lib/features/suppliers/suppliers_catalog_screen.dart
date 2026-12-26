@@ -270,7 +270,10 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
       if (sp.supplierName.trim().isEmpty) return false;
       if (_productCategoryFilter != AppStrings.catAll && sp.category != _productCategoryFilter) return false;
       if (q.isEmpty) return true;
-      return sp.supplierName.toLowerCase().contains(q) || sp.productName.toLowerCase().contains(q) || sp.category.toLowerCase().contains(q);
+      return sp.supplierName.toLowerCase().contains(q) ||
+          sp.productName.toLowerCase().contains(q) ||
+          sp.category.toLowerCase().contains(q) ||
+          sp.unit.toLowerCase().contains(q);
     }).toList();
 
     final showMm = list.any((sp) => CategorySpecs.usesMm(sp.category) || sp.mm > 0);

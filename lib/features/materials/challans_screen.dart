@@ -139,7 +139,10 @@ class _ChallansScreenState extends State<ChallansScreen> {
       }
       if (q.isNotEmpty) {
         final matchHeader = ch.challanNo.toLowerCase().contains(q) || ch.supplierName.toLowerCase().contains(q);
-        final matchItems = ch.items.any((i) => i.productName.toLowerCase().contains(q) || i.category.toLowerCase().contains(q));
+        final matchItems = ch.items.any((i) =>
+            i.productName.toLowerCase().contains(q) ||
+            i.category.toLowerCase().contains(q) ||
+            i.itemType.toLowerCase().contains(q));
         if (!matchHeader && !matchItems) return false;
       }
       return true;
