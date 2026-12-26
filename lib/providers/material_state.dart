@@ -25,8 +25,19 @@ class LedgerState extends ChangeNotifier {
   List<SupplierProductModel> _supplierProducts = [];
   List<TrashEntry> _trash = [];
   AppPreferences _prefs = const AppPreferences();
+  DateTime? _lastEntryDate;
+  String? _lastEntrySupplier;
 
   bool get isReady => _isReady;
+  DateTime get lastEntryDate => _lastEntryDate ?? DateTime.now();
+  String get lastEntrySupplier => _lastEntrySupplier ?? (activeSuppliers.firstOrNull?.name ?? '');
+
+  void rememberEntryContext({DateTime? date, String? supplier}) {
+    if (date != null) _lastEntryDate = date;
+    if (supplier != null && supplier.trim().isNotEmpty) {
+      _lastEntrySupplier = supplier.trim().toUpperCase();
+    }
+  }
   List<MaterialEntry> get items => _items;
   List<MaterialProduct> get products => _products;
   List<SupplierModel> get suppliers => _suppliers;
@@ -128,6 +139,7 @@ class LedgerState extends ChangeNotifier {
   }
 
   Future<void> saveMaterial(MaterialEntry entry) async {
+    rememberEntryContext(date: entry.date, supplier: entry.supplierName);
     await _db.saveMaterial(entry);
     await reloadAll();
   }
@@ -142,6 +154,9 @@ class LedgerState extends ChangeNotifier {
     String? oldSupplierName,
     required List<MaterialEntry> items,
   }) async {
+    if (items.isNotEmpty) {
+      rememberEntryContext(date: items.first.date, supplier: items.first.supplierName);
+    }
     await _db.replaceChallanItems(
       oldChallanNo: oldChallanNo,
       oldSupplierName: oldSupplierName,

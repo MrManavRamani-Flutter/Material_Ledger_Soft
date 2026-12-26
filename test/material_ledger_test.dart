@@ -1,10 +1,12 @@
 import 'dart:io';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ledger/core/constants/app_strings.dart';
 import 'package:material_ledger/core/database/app_database.dart';
 import 'package:material_ledger/core/database/backup_restore_service.dart';
 import 'package:material_ledger/core/export/material_pdf_service.dart';
 import 'package:material_ledger/core/utils/category_specs.dart';
+import 'package:material_ledger/core/widgets/app_date_input_field.dart';
 import 'package:material_ledger/core/widgets/app_shortcuts.dart';
 import 'package:material_ledger/models/app_preferences.dart';
 import 'package:material_ledger/models/material_entry.dart';
@@ -338,5 +340,29 @@ void main() {
     expect(updatedZero.amount, closeTo(360.0, 0.01)); // 250 * 0.36 * 4
     expect(untouchedCustom.rate, closeTo(0.50, 0.001));
     expect(untouchedCustom.amount, closeTo(500.0, 0.01));
+  });
+
+  test('DateSlashTextFormatter auto-inserts slashes and preserves middle-edit cursor, and LedgerState remembers last entry', () async {
+    const fmt = DateSlashTextFormatter();
+    final typed = fmt.formatEditUpdate(
+      const TextEditingValue(text: ''),
+      const TextEditingValue(text: '26122026', selection: TextSelection.collapsed(offset: 8)),
+    );
+    expect(typed.text, '26/12/2026');
+    expect(typed.selection.baseOffset, 10);
+
+    // Edit in the middle: delete '1' from '26/12/2026' -> '26/2/2026' (cursor at 3)
+    final midDelete = fmt.formatEditUpdate(
+      const TextEditingValue(text: '26/12/2026', selection: TextSelection.collapsed(offset: 4)),
+      const TextEditingValue(text: '26/2/2026', selection: TextSelection.collapsed(offset: 3)),
+    );
+    expect(midDelete.text, '26/22/026');
+    expect(midDelete.selection.baseOffset, 2);
+
+    final state = LedgerState();
+    await state.initialize();
+    state.rememberEntryContext(date: DateTime(2026, 12, 20), supplier: 'bhagwati jari');
+    expect(state.lastEntryDate, DateTime(2026, 12, 20));
+    expect(state.lastEntrySupplier, 'BHAGWATI JARI');
   });
 }

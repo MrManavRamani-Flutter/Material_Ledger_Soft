@@ -6,9 +6,9 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/category_specs.dart';
-import '../../core/utils/date_parse_utils.dart';
 import '../../core/utils/uppercase_text_formatter.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
+import '../../core/widgets/app_date_input_field.dart';
 import '../../core/widgets/app_dropdown.dart';
 import '../../core/widgets/app_password_dialog.dart';
 import '../../core/widgets/app_shortcuts.dart';
@@ -24,6 +24,10 @@ import '../suppliers/supplier_product_batch_screen.dart';
 class _ChallanItemDraft {
   final rowKey = GlobalKey();
   FocusNode? productFocus;
+  final mmFocus = FocusNode();
+  final mtrFocus = FocusNode();
+  final qtyFocus = FocusNode();
+  final rateFocus = FocusNode();
   final bool isExistingRow;
   final String originalProductName;
   final productCtrl = TextEditingController();
@@ -34,6 +38,7 @@ class _ChallanItemDraft {
   final rateCtrl = TextEditingController();
   final notesCtrl = TextEditingController();
   bool rateLocked = false;
+  bool typeLocked = false;
 
   _ChallanItemDraft({this.isExistingRow = false, this.originalProductName = ''});
 
@@ -44,6 +49,7 @@ class _ChallanItemDraft {
     );
     d.productCtrl.text = e.productName;
     d.typeCtrl.text = e.itemType;
+    d.typeLocked = e.itemType.trim().isNotEmpty;
     d.mmCtrl.text = e.mm > 0 ? '${e.mm}' : '';
     d.mtrCtrl.text = e.mtr > 0 ? '${e.mtr}' : '';
     d.qtyCtrl.text = '${e.qty}';
@@ -53,12 +59,26 @@ class _ChallanItemDraft {
     return d;
   }
 
+  void focusNextRequired(String category) {
+    if (CategorySpecs.usesMm(category) && mmCtrl.text.trim().isEmpty) {
+      mmFocus.requestFocus();
+    } else if (CategorySpecs.usesMtr(category)) {
+      mtrFocus.requestFocus();
+    } else {
+      qtyFocus.requestFocus();
+    }
+  }
+
   double get mtr => double.tryParse(mtrCtrl.text.trim()) ?? 0.0;
   double get qty => double.tryParse(qtyCtrl.text.trim()) ?? 0.0;
   double get rate => double.tryParse(rateCtrl.text.trim()) ?? 0.0;
   double amountFor(String category) => CategorySpecs.calculateAmount(category: category, mtr: mtr, qty: qty, rate: rate);
 
   void dispose() {
+    mmFocus.dispose();
+    mtrFocus.dispose();
+    qtyFocus.dispose();
+    rateFocus.dispose();
     productCtrl.dispose();
     typeCtrl.dispose();
     mmCtrl.dispose();
@@ -112,14 +132,15 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
               .firstOrNull;
           if (sp != null && sp.unit.isNotEmpty) {
             draft.typeCtrl.text = sp.unit;
+            draft.typeLocked = true;
           }
         }
         _rows.add(draft);
       }
       if (_rows.isEmpty) _rows.add(_ChallanItemDraft());
     } else {
-      _date = DateTime.now();
-      _supplier = state.activeSuppliers.firstOrNull?.name ?? '';
+      _date = state.lastEntryDate;
+      _supplier = state.lastEntrySupplier;
       _category = state.supplierPrimaryCategory(_supplier);
       _challanCtrl = TextEditingController();
       _paidCtrl = TextEditingController(text: '0');
@@ -152,6 +173,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
     if (sp != null) {
       _category = sp.category;
       row.typeCtrl.text = sp.unit;
+      row.typeLocked = sp.unit.trim().isNotEmpty;
       row.mmCtrl.text = CategorySpecs.usesMm(_category) && sp.mm > 0 ? '${sp.mm}' : '';
       row.mtrCtrl.clear();
       row.rateCtrl.text = CategorySpecs.formatRate(sp.rate);
@@ -416,25 +438,15 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                 runSpacing: 12,
                 crossAxisAlignment: WrapCrossAlignment.end,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Challan Date', style: TextStyle(fontSize: AppTheme.scaled(11.5, prefs, context), fontWeight: FontWeight.w600, color: AppTheme.textSecondary(context, prefs))),
-                      const SizedBox(height: 5),
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          final p = await showDatePicker(
-                            context: context,
-                            initialDate: _date,
-                            firstDate: DateTime(2015),
-                            lastDate: DateTime(2050),
-                          );
-                          if (p != null && mounted) setState(() => _date = p);
-                        },
-                        icon: const Icon(Icons.calendar_today_rounded, size: 15),
-                        label: Text(DateParseUtils.formatDmy(_date)),
-                      ),
-                    ],
+                  AppDateInputField(
+                    label: 'Challan Date',
+                    value: _date,
+                    prefs: prefs,
+                    autofocus: !_isEdit,
+                    onChanged: (d) {
+                      setState(() => _date = d);
+                      state.rememberEntryContext(date: d);
+                    },
                   ),
                   SizedBox(
                     width: 280,
@@ -448,6 +460,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                       ],
                       onChanged: (v) => setState(() {
                         _supplier = v ?? '';
+                        state.rememberEntryContext(supplier: _supplier);
                         if (_supplier.isNotEmpty) {
                           final cats = state.supplierAvailableCategories(_supplier);
                           _category = cats.contains(state.supplierPrimaryCategory(_supplier))
@@ -456,6 +469,8 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                           for (final r in _rows) {
                             if (!_isEdit) {
                               r.productCtrl.clear();
+                              r.typeCtrl.clear();
+                              r.typeLocked = false;
                               r.rateCtrl.clear();
                               r.rateLocked = false;
                             }
@@ -610,6 +625,9 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                                       onSelected: (sel) {
                                         r.productCtrl.text = sel;
                                         _applyProductSuggestion(r, sel, state);
+                                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                                          if (mounted) r.focusNextRequired(_category);
+                                        });
                                       },
                                       fieldViewBuilder: (ctx, ctrl, fn, onSubmit) {
                                         r.productFocus = fn;
@@ -634,44 +652,104 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                                     ),
                                   ),
                                 ),
-                                Expanded(flex: 13, child: _cellField(r.typeCtrl, 'Type', onRowMove: (d) => moveRowFrom(idx, d))),
+                                Expanded(
+                                  flex: 13,
+                                  child: r.typeLocked
+                                      ? Focus(
+                                          skipTraversal: true,
+                                          descendantsAreFocusable: false,
+                                          child: _cellField(r.typeCtrl, 'Type', readOnly: true),
+                                        )
+                                      : _cellField(r.typeCtrl, 'Type', onRowMove: (d) => moveRowFrom(idx, d)),
+                                ),
                                 if (showMmCol)
                                   Expanded(
                                     flex: 8,
-                                    child: _cellField(r.mmCtrl, 'mm', onChanged: (_) => setState(() {}), onRowMove: (d) => moveRowFrom(idx, d)),
+                                    child: _cellField(r.mmCtrl, 'mm', focusNode: r.mmFocus, onChanged: (_) => setState(() {}), onRowMove: (d) => moveRowFrom(idx, d)),
                                   ),
                                 if (showMtrCol)
                                   Expanded(
                                     flex: 8,
-                                    child: _cellField(r.mtrCtrl, 'mtr', onChanged: (_) => setState(() {}), onRowMove: (d) => moveRowFrom(idx, d)),
+                                    child: _cellField(r.mtrCtrl, 'mtr', focusNode: r.mtrFocus, onChanged: (_) => setState(() {}), onRowMove: (d) => moveRowFrom(idx, d)),
                                   ),
-                                Expanded(flex: 9, child: _cellField(r.qtyCtrl, 'Qty', onChanged: (_) => setState(() {}), onRowMove: (d) => moveRowFrom(idx, d))),
+                                Expanded(
+                                  flex: 9,
+                                  child: _cellField(
+                                    r.qtyCtrl,
+                                    'Qty',
+                                    focusNode: r.qtyFocus,
+                                    onChanged: (v) {
+                                      setState(() {
+                                        if (idx == _rows.length - 1 &&
+                                            v.trim().isNotEmpty &&
+                                            r.productCtrl.text.trim().isNotEmpty) {
+                                          _rows.add(_ChallanItemDraft());
+                                        }
+                                      });
+                                    },
+                                    onRowMove: (d) => moveRowFrom(idx, d),
+                                    onSubmitted: () {
+                                      if (r.rateLocked && idx + 1 < _rows.length) {
+                                        final nextRow = _rows[idx + 1];
+                                        nextRow.productFocus?.requestFocus();
+                                        AppShortcuts.scrollRowIntoView(nextRow.rowKey, delta: 1);
+                                      } else {
+                                        FocusScope.of(context).nextFocus();
+                                      }
+                                    },
+                                  ),
+                                ),
                                 Expanded(
                                   flex: 13,
                                   child: Row(
                                     children: [
                                       Expanded(
-                                        child: _cellField(
-                                          r.rateCtrl,
-                                          'Rate',
-                                          readOnly: r.rateLocked,
-                                          onChanged: (_) => setState(() {}),
-                                          onRowMove: (d) => moveRowFrom(idx, d),
-                                        ),
+                                        child: r.rateLocked
+                                            ? Focus(
+                                                skipTraversal: true,
+                                                descendantsAreFocusable: false,
+                                                child: _cellField(
+                                                  r.rateCtrl,
+                                                  'Rate',
+                                                  focusNode: r.rateFocus,
+                                                  readOnly: true,
+                                                  onChanged: (_) => setState(() {}),
+                                                ),
+                                              )
+                                            : _cellField(
+                                                r.rateCtrl,
+                                                'Rate',
+                                                focusNode: r.rateFocus,
+                                                onChanged: (_) => setState(() {}),
+                                                onRowMove: (d) => moveRowFrom(idx, d),
+                                                onSubmitted: () {
+                                                  if (idx + 1 < _rows.length) {
+                                                    final nextRow = _rows[idx + 1];
+                                                    nextRow.productFocus?.requestFocus();
+                                                    AppShortcuts.scrollRowIntoView(nextRow.rowKey, delta: 1);
+                                                  } else {
+                                                    FocusScope.of(context).nextFocus();
+                                                  }
+                                                },
+                                              ),
                                       ),
-                                      IconButton(
-                                        tooltip: r.rateLocked ? 'Rate Locked (Password Required)' : 'Lock Rate',
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                                        icon: Icon(r.rateLocked ? Icons.lock_rounded : Icons.lock_open_rounded, size: 15, color: r.rateLocked ? accent : null),
-                                        onPressed: () async {
-                                          if (!r.rateLocked) {
-                                            setState(() => r.rateLocked = true);
-                                            return;
-                                          }
-                                          final ok = await AppPasswordDialog.verify(context, prefs: prefs);
-                                          if (ok && mounted) setState(() => r.rateLocked = false);
-                                        },
+                                      Focus(
+                                        skipTraversal: true,
+                                        descendantsAreFocusable: false,
+                                        child: IconButton(
+                                          tooltip: r.rateLocked ? 'Rate Locked (Password Required)' : 'Lock Rate',
+                                          padding: EdgeInsets.zero,
+                                          constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                                          icon: Icon(r.rateLocked ? Icons.lock_rounded : Icons.lock_open_rounded, size: 15, color: r.rateLocked ? accent : null),
+                                          onPressed: () async {
+                                            if (!r.rateLocked) {
+                                              setState(() => r.rateLocked = true);
+                                              return;
+                                            }
+                                            final ok = await AppPasswordDialog.verify(context, prefs: prefs);
+                                            if (ok && mounted) setState(() => r.rateLocked = false);
+                                          },
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -685,15 +763,19 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                                 ),
                                 SizedBox(
                                   width: 40,
-                                  child: IconButton(
-                                    tooltip: 'Remove Row',
-                                    icon: const Icon(Icons.delete_outline_rounded, size: 17, color: AppTheme.dangerRed),
-                                    onPressed: _rows.length <= 1
-                                        ? null
-                                        : () => setState(() {
-                                              r.dispose();
-                                              _rows.removeAt(idx);
-                                            }),
+                                  child: Focus(
+                                    skipTraversal: true,
+                                    descendantsAreFocusable: false,
+                                    child: IconButton(
+                                      tooltip: 'Remove Row',
+                                      icon: const Icon(Icons.delete_outline_rounded, size: 17, color: AppTheme.dangerRed),
+                                      onPressed: _rows.length <= 1
+                                          ? null
+                                          : () => setState(() {
+                                                r.dispose();
+                                                _rows.removeAt(idx);
+                                              }),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -737,18 +819,22 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
   Widget _cellField(
     TextEditingController ctrl,
     String hint, {
+    FocusNode? focusNode,
     bool readOnly = false,
     ValueChanged<String>? onChanged,
     ValueChanged<int>? onRowMove,
+    VoidCallback? onSubmitted,
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: AppCellTextField(
         controller: ctrl,
+        focusNode: focusNode,
         hintText: hint,
         readOnly: readOnly,
         onChanged: onChanged,
         onRowMove: onRowMove,
+        onSubmitted: onSubmitted,
       ),
     );
   }

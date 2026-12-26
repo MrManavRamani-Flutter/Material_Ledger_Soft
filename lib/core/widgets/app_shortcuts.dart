@@ -543,6 +543,7 @@ class AppCellTextField extends StatelessWidget {
   final List<TextInputFormatter>? inputFormatters;
   final ValueChanged<String>? onChanged;
   final ValueChanged<int>? onRowMove;
+  final VoidCallback? onSubmitted;
 
   const AppCellTextField({
     super.key,
@@ -555,6 +556,7 @@ class AppCellTextField extends StatelessWidget {
     this.inputFormatters,
     this.onChanged,
     this.onRowMove,
+    this.onSubmitted,
   });
 
   @override
@@ -575,7 +577,7 @@ class AppCellTextField extends StatelessWidget {
         textInputAction: TextInputAction.next,
         textCapitalization: textCapitalization,
         inputFormatters: inputFormatters,
-        onSubmitted: (_) => FocusScope.of(context).nextFocus(),
+        onSubmitted: (_) => onSubmitted != null ? onSubmitted!() : FocusScope.of(context).nextFocus(),
         onChanged: onChanged,
         decoration: InputDecoration(hintText: hintText, isDense: isDense),
       ),

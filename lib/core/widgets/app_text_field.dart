@@ -56,6 +56,8 @@ class _AppTextFieldState extends State<AppTextField> {
             readOnly: widget.readOnly,
             keyboardType: widget.keyboardType,
             inputFormatters: widget.inputFormatters,
+            textInputAction: TextInputAction.next,
+            onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
             onChanged: widget.onChanged,
             style: TextStyle(
               fontSize: AppTheme.scaled(13, widget.prefs),

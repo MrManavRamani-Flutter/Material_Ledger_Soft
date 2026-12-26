@@ -5,8 +5,8 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/category_specs.dart';
-import '../../core/utils/date_parse_utils.dart';
 import '../../core/utils/uppercase_text_formatter.dart';
+import '../../core/widgets/app_date_input_field.dart';
 import '../../core/widgets/app_dropdown.dart';
 import '../../core/widgets/app_password_dialog.dart';
 import '../../core/widgets/app_shortcuts.dart';
@@ -19,6 +19,10 @@ import '../../providers/material_state.dart';
 class _BatchMaterialRow {
   final rowKey = GlobalKey();
   FocusNode? productFocus;
+  final mmFocus = FocusNode();
+  final mtrFocus = FocusNode();
+  final qtyFocus = FocusNode();
+  final rateFocus = FocusNode();
   final productCtrl = TextEditingController();
   final typeCtrl = TextEditingController();
   final mmCtrl = TextEditingController();
@@ -27,8 +31,19 @@ class _BatchMaterialRow {
   final rateCtrl = TextEditingController();
   final notesCtrl = TextEditingController();
   bool rateLocked = true; // Locks 1-meter / fixed catalog rate so Qty/Mtr edits never overwrite it
+  bool typeLocked = false;
 
   _BatchMaterialRow();
+
+  void focusNextRequired(String category) {
+    if (CategorySpecs.usesMm(category) && mmCtrl.text.trim().isEmpty) {
+      mmFocus.requestFocus();
+    } else if (CategorySpecs.usesMtr(category)) {
+      mtrFocus.requestFocus();
+    } else {
+      qtyFocus.requestFocus();
+    }
+  }
 
   double get mtr => double.tryParse(mtrCtrl.text.trim()) ?? 0.0;
   double get qty => double.tryParse(qtyCtrl.text.trim()) ?? 0.0;
@@ -36,6 +51,10 @@ class _BatchMaterialRow {
   double amountFor(String category) => CategorySpecs.calculateAmount(category: category, mtr: mtr, qty: qty, rate: rate);
 
   void dispose() {
+    mmFocus.dispose();
+    mtrFocus.dispose();
+    qtyFocus.dispose();
+    rateFocus.dispose();
     productCtrl.dispose();
     typeCtrl.dispose();
     mmCtrl.dispose();
@@ -69,7 +88,8 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
   void initState() {
     super.initState();
     final state = context.read<LedgerState>();
-    _supplier = state.activeSuppliers.firstOrNull?.name ?? '';
+    _date = state.lastEntryDate;
+    _supplier = state.lastEntrySupplier;
     _category = widget.initialCategory == AppStrings.catAll
         ? state.supplierPrimaryCategory(_supplier)
         : widget.initialCategory;
@@ -96,6 +116,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
     if (sp != null) {
       _category = sp.category;
       row.typeCtrl.text = sp.unit;
+      row.typeLocked = sp.unit.trim().isNotEmpty;
       row.mmCtrl.text = CategorySpecs.usesMm(_category) && sp.mm > 0 ? '${sp.mm}' : '';
       row.mtrCtrl.clear();
       row.rateCtrl.text = CategorySpecs.formatRate(sp.rate);
@@ -107,6 +128,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
     if (prod != null) {
       _category = prod.category;
       row.typeCtrl.text = prod.unit;
+      row.typeLocked = prod.unit.trim().isNotEmpty;
       row.mmCtrl.text = CategorySpecs.usesMm(_category) && prod.defaultMm > 0 ? '${prod.defaultMm}' : '';
       row.mtrCtrl.clear();
       row.rateCtrl.text = CategorySpecs.formatRate(prod.defaultRate);
@@ -242,13 +264,15 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
             color: AppTheme.cardBg(context, prefs),
             child: Row(
               children: [
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final p = await showDatePicker(context: context, initialDate: _date, firstDate: DateTime(2015), lastDate: DateTime(2050));
-                    if (p != null && mounted) setState(() => _date = p);
+                AppDateInputField(
+                  label: 'Challan Date',
+                  value: _date,
+                  prefs: prefs,
+                  autofocus: true,
+                  onChanged: (d) {
+                    setState(() => _date = d);
+                    state.rememberEntryContext(date: d);
                   },
-                  icon: const Icon(Icons.calendar_today_rounded, size: 16),
-                  label: Text(DateParseUtils.formatDmy(_date)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -263,6 +287,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                     ],
                     onChanged: (v) => setState(() {
                       _supplier = v ?? '';
+                      state.rememberEntryContext(supplier: _supplier);
                       if (_supplier.isNotEmpty) {
                         final cats = state.supplierAvailableCategories(_supplier);
                         _category = cats.contains(state.supplierPrimaryCategory(_supplier))
@@ -270,6 +295,8 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                             : cats.first;
                         for (final r in _rows) {
                           r.productCtrl.clear();
+                          r.typeCtrl.clear();
+                          r.typeLocked = false;
                           r.rateCtrl.clear();
                           r.rateLocked = true;
                           if (!CategorySpecs.usesMm(_category)) r.mmCtrl.clear();
@@ -386,6 +413,9 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                             onSelected: (sel) {
                               r.productCtrl.text = sel;
                               _applyProductSuggestion(r, sel, state);
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (mounted) r.focusNextRequired(_category);
+                              });
                             },
                             fieldViewBuilder: (ctx, ctrl, fn, onSubmit) {
                               r.productFocus = fn;
@@ -411,42 +441,102 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                           ),
                         ),
                       ),
-                      Expanded(flex: 14, child: _cellField(r.typeCtrl, 'Type', onRowMove: (d) => moveRowFrom(idx, d))),
+                      Expanded(
+                        flex: 14,
+                        child: r.typeLocked
+                            ? Focus(
+                                skipTraversal: true,
+                                descendantsAreFocusable: false,
+                                child: _cellField(r.typeCtrl, 'Type', readOnly: true),
+                              )
+                            : _cellField(r.typeCtrl, 'Type', onRowMove: (d) => moveRowFrom(idx, d)),
+                      ),
                       if (showMmCol)
                         Expanded(
                           flex: 8,
-                          child: _cellField(r.mmCtrl, 'mm', onChanged: (_) => setState(() {}), onRowMove: (d) => moveRowFrom(idx, d)),
+                          child: _cellField(r.mmCtrl, 'mm', focusNode: r.mmFocus, onChanged: (_) => setState(() {}), onRowMove: (d) => moveRowFrom(idx, d)),
                         ),
                       if (showMtrCol)
                         Expanded(
                           flex: 8,
-                          child: _cellField(r.mtrCtrl, 'mtr', onChanged: (_) => setState(() {}), onRowMove: (d) => moveRowFrom(idx, d)),
+                          child: _cellField(r.mtrCtrl, 'mtr', focusNode: r.mtrFocus, onChanged: (_) => setState(() {}), onRowMove: (d) => moveRowFrom(idx, d)),
                         ),
-                      Expanded(flex: 9, child: _cellField(r.qtyCtrl, 'Qty', onChanged: (_) => setState(() {}), onRowMove: (d) => moveRowFrom(idx, d))),
+                      Expanded(
+                        flex: 9,
+                        child: _cellField(
+                          r.qtyCtrl,
+                          'Qty',
+                          focusNode: r.qtyFocus,
+                          onChanged: (v) {
+                            setState(() {
+                              if (idx == _rows.length - 1 &&
+                                  v.trim().isNotEmpty &&
+                                  r.productCtrl.text.trim().isNotEmpty) {
+                                _rows.add(_BatchMaterialRow());
+                              }
+                            });
+                          },
+                          onRowMove: (d) => moveRowFrom(idx, d),
+                          onSubmitted: () {
+                            if (r.rateLocked && r.rateCtrl.text.isNotEmpty && idx + 1 < _rows.length) {
+                              final nextRow = _rows[idx + 1];
+                              nextRow.productFocus?.requestFocus();
+                              AppShortcuts.scrollRowIntoView(nextRow.rowKey, delta: 1);
+                            } else {
+                              FocusScope.of(context).nextFocus();
+                            }
+                          },
+                        ),
+                      ),
                       Expanded(
                         flex: 13,
                         child: Row(
                           children: [
                             Expanded(
-                              child: _cellField(
-                                r.rateCtrl,
-                                'Rate',
-                                readOnly: r.rateLocked && r.rateCtrl.text.isNotEmpty,
-                                onChanged: (_) => setState(() {}),
-                                onRowMove: (d) => moveRowFrom(idx, d),
-                              ),
+                              child: (r.rateLocked && r.rateCtrl.text.isNotEmpty)
+                                  ? Focus(
+                                      skipTraversal: true,
+                                      descendantsAreFocusable: false,
+                                      child: _cellField(
+                                        r.rateCtrl,
+                                        'Rate',
+                                        focusNode: r.rateFocus,
+                                        readOnly: true,
+                                        onChanged: (_) => setState(() {}),
+                                      ),
+                                    )
+                                  : _cellField(
+                                      r.rateCtrl,
+                                      'Rate',
+                                      focusNode: r.rateFocus,
+                                      onChanged: (_) => setState(() {}),
+                                      onRowMove: (d) => moveRowFrom(idx, d),
+                                      onSubmitted: () {
+                                        if (idx + 1 < _rows.length) {
+                                          final nextRow = _rows[idx + 1];
+                                          nextRow.productFocus?.requestFocus();
+                                          AppShortcuts.scrollRowIntoView(nextRow.rowKey, delta: 1);
+                                        } else {
+                                          FocusScope.of(context).nextFocus();
+                                        }
+                                      },
+                                    ),
                             ),
-                            IconButton(
-                              tooltip: r.rateLocked ? 'Rate Locked (Password Required)' : 'Lock Rate',
-                              icon: Icon(r.rateLocked ? Icons.lock_rounded : Icons.lock_open_rounded, size: 15, color: r.rateLocked ? accent : null),
-                              onPressed: () async {
-                                if (!r.rateLocked) {
-                                  setState(() => r.rateLocked = true);
-                                  return;
-                                }
-                                final ok = await AppPasswordDialog.verify(context, prefs: prefs);
-                                if (ok && mounted) setState(() => r.rateLocked = false);
-                              },
+                            Focus(
+                              skipTraversal: true,
+                              descendantsAreFocusable: false,
+                              child: IconButton(
+                                tooltip: r.rateLocked ? 'Rate Locked (Password Required)' : 'Lock Rate',
+                                icon: Icon(r.rateLocked ? Icons.lock_rounded : Icons.lock_open_rounded, size: 15, color: r.rateLocked ? accent : null),
+                                onPressed: () async {
+                                  if (!r.rateLocked) {
+                                    setState(() => r.rateLocked = true);
+                                    return;
+                                  }
+                                  final ok = await AppPasswordDialog.verify(context, prefs: prefs);
+                                  if (ok && mounted) setState(() => r.rateLocked = false);
+                                },
+                              ),
                             ),
                           ],
                         ),
@@ -460,13 +550,17 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                       ),
                       Expanded(
                         flex: 8,
-                        child: IconButton(
-                          icon: const Icon(Icons.delete_outline, color: AppTheme.dangerRed, size: 18),
-                          onPressed: _rows.length > 1
-                              ? () => setState(() {
-                                    _rows.removeAt(idx).dispose();
-                                  })
-                              : null,
+                        child: Focus(
+                          skipTraversal: true,
+                          descendantsAreFocusable: false,
+                          child: IconButton(
+                            icon: const Icon(Icons.delete_outline, color: AppTheme.dangerRed, size: 18),
+                            onPressed: _rows.length > 1
+                                ? () => setState(() {
+                                      _rows.removeAt(idx).dispose();
+                                    })
+                                : null,
+                          ),
                         ),
                       ),
                     ],
@@ -484,19 +578,23 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
   Widget _cellField(
     TextEditingController ctrl,
     String hint, {
+    FocusNode? focusNode,
     bool readOnly = false,
     ValueChanged<String>? onChanged,
     ValueChanged<int>? onRowMove,
+    VoidCallback? onSubmitted,
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: AppCellTextField(
         controller: ctrl,
+        focusNode: focusNode,
         hintText: hint,
         readOnly: readOnly,
         isDense: true,
         onChanged: onChanged,
         onRowMove: onRowMove,
+        onSubmitted: onSubmitted,
       ),
     );
   }
