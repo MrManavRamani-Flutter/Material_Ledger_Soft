@@ -302,7 +302,7 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
           Text(sp.unit),
           if (showMm) Text(CategorySpecs.usesMm(sp.category) && sp.mm > 0 ? '${sp.mm}' : '-'),
           if (showMtr) Text(CategorySpecs.usesMtr(sp.category) && sp.mtr > 0 ? '${sp.mtr}' : '-'),
-          Text('₹${sp.rate.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text('₹${CategorySpecs.formatRate(sp.rate)}', style: const TextStyle(fontWeight: FontWeight.bold)),
           Row(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,

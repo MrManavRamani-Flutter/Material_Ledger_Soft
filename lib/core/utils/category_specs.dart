@@ -35,5 +35,16 @@ abstract final class CategorySpecs {
     }
     return qty * rate;
   }
+
+  /// Formats a rate preserving up to 6 decimal places (at least 2 decimals),
+  /// e.g. 0.21667 -> "0.21667", 0.36 -> "0.36", 100 -> "100.00".
+  static String formatRate(double rate) {
+    final s = rate.toStringAsFixed(6).replaceFirst(RegExp(r'0+$'), '');
+    if (s.endsWith('.')) return '${s}00';
+    final dot = s.indexOf('.');
+    if (dot == -1) return '$s.00';
+    final decimals = s.length - dot - 1;
+    return decimals == 1 ? '${s}0' : s;
+  }
 }
 

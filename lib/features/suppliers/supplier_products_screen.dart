@@ -173,7 +173,7 @@ class SupplierProductsScreen extends StatelessWidget {
                       Text(sp.unit),
                       if (showMm) Text(CategorySpecs.usesMm(sp.category) && sp.mm > 0 ? '${sp.mm}' : '-'),
                       if (showMtr) Text(CategorySpecs.usesMtr(sp.category) && sp.mtr > 0 ? '${sp.mtr}' : '-'),
-                      Text('$cur${sp.rate.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      Text('$cur${CategorySpecs.formatRate(sp.rate)}', style: const TextStyle(fontWeight: FontWeight.bold)),
                       Wrap(
                         spacing: 2,
                         runSpacing: 2,

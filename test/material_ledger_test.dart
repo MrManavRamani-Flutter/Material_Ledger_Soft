@@ -269,5 +269,11 @@ void main() {
     // supplierAvailableCategories only returns categories with linked products
     expect(state.supplierAvailableCategories('BHAGWATI JARI'), {AppStrings.catThread});
     expect(state.supplierAvailableCategories('KHUSHI FASHION'), {AppStrings.catSequence});
+
+    // formatRate preserves exact multi-decimal rates without truncating to 2 decimals
+    expect(CategorySpecs.formatRate(0.21667), '0.21667');
+    expect(CategorySpecs.formatRate(0.36), '0.36');
+    expect(CategorySpecs.formatRate(100.0), '100.00');
+    expect(CategorySpecs.formatRate(0.1), '0.10');
   });
 }

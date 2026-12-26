@@ -37,7 +37,7 @@ class _SpRow {
       defaultUnit: sp.unit,
     );
     r.nameCtrl.text = sp.productName;
-    r.rateCtrl.text = sp.rate.toStringAsFixed(2);
+    r.rateCtrl.text = CategorySpecs.formatRate(sp.rate);
     r.mmCtrl.text = sp.mm > 0 ? '${sp.mm}' : '';
     r.mtrCtrl.text = sp.mtr > 0 ? '${sp.mtr}' : '';
     return r;

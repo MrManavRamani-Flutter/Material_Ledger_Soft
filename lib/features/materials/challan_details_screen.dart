@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/export/material_pdf_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/category_specs.dart';
 import '../../core/utils/date_parse_utils.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_shortcuts.dart';
@@ -206,7 +207,7 @@ class _ChallanDetailsScreenState extends State<ChallanDetailsScreen> {
                             Text(m.productName, style: const TextStyle(fontWeight: FontWeight.w600)),
                             if (showSpecs) Text(specs.isEmpty ? '-' : specs, style: TextStyle(color: AppTheme.textSecondary(context, prefs))),
                             Text('${m.qty}'),
-                            Text('$cur${m.rate.toStringAsFixed(2)}'),
+                            Text('$cur${CategorySpecs.formatRate(m.rate)}'),
                             Text('$cur${m.amount.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
                             AppStatusBadge(status: m.paymentStatus, prefs: prefs),
                           ];

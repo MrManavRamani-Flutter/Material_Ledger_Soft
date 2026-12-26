@@ -24,6 +24,8 @@ import '../suppliers/supplier_product_batch_screen.dart';
 class _ChallanItemDraft {
   final rowKey = GlobalKey();
   FocusNode? productFocus;
+  final bool isExistingRow;
+  final String originalProductName;
   final productCtrl = TextEditingController();
   final typeCtrl = TextEditingController();
   final mmCtrl = TextEditingController();
@@ -33,16 +35,19 @@ class _ChallanItemDraft {
   final notesCtrl = TextEditingController();
   bool rateLocked = false;
 
-  _ChallanItemDraft();
+  _ChallanItemDraft({this.isExistingRow = false, this.originalProductName = ''});
 
   factory _ChallanItemDraft.fromEntry(MaterialEntry e) {
-    final d = _ChallanItemDraft();
+    final d = _ChallanItemDraft(
+      isExistingRow: true,
+      originalProductName: e.productName.trim().toUpperCase(),
+    );
     d.productCtrl.text = e.productName;
     d.typeCtrl.text = e.itemType;
     d.mmCtrl.text = e.mm > 0 ? '${e.mm}' : '';
     d.mtrCtrl.text = e.mtr > 0 ? '${e.mtr}' : '';
     d.qtyCtrl.text = '${e.qty}';
-    d.rateCtrl.text = e.rate.toStringAsFixed(2);
+    d.rateCtrl.text = CategorySpecs.formatRate(e.rate);
     d.notesCtrl.text = e.notes;
     d.rateLocked = e.rate > 0;
     return d;
@@ -122,6 +127,12 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
   }
 
   void _applyProductSuggestion(_ChallanItemDraft row, String productName, LedgerState state) {
+    // When editing an existing challan row and keeping the same product, preserve the challan's own saved rate/specs.
+    if (row.isExistingRow &&
+        productName.trim().toUpperCase() == row.originalProductName &&
+        row.rateCtrl.text.trim().isNotEmpty) {
+      return;
+    }
     final sp = state.supplierProducts
         .where((x) =>
             x.supplierName.toLowerCase() == _supplier.toLowerCase() &&
@@ -131,7 +142,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
       _category = sp.category;
       row.mmCtrl.text = CategorySpecs.usesMm(_category) && sp.mm > 0 ? '${sp.mm}' : '';
       row.mtrCtrl.text = CategorySpecs.usesMtr(_category) && sp.mtr > 0 ? '${sp.mtr}' : '';
-      row.rateCtrl.text = sp.rate.toStringAsFixed(2);
+      row.rateCtrl.text = CategorySpecs.formatRate(sp.rate);
       row.rateLocked = sp.rate > 0;
       setState(() {});
     }
