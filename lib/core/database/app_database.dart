@@ -196,6 +196,22 @@ class AppDatabase {
     await db.execute(
       'UPDATE ${DbTables.materialItems} SET ${MaterialCols.supplierName} = UPPER(TRIM(${MaterialCols.supplierName})), ${MaterialCols.productName} = UPPER(TRIM(${MaterialCols.productName}))',
     );
+    await db.execute('''
+      UPDATE ${DbTables.materialItems}
+      SET ${MaterialCols.itemType} = COALESCE(
+        (SELECT sp.${SupplierProductCols.unit} FROM ${DbTables.supplierProducts} sp
+         WHERE UPPER(TRIM(sp.${SupplierProductCols.supplierName})) = UPPER(TRIM(${DbTables.materialItems}.${MaterialCols.supplierName}))
+           AND UPPER(TRIM(sp.${SupplierProductCols.productName})) = UPPER(TRIM(${DbTables.materialItems}.${MaterialCols.productName}))
+           AND TRIM(sp.${SupplierProductCols.unit}) != ''
+         LIMIT 1),
+        (SELECT mp.${ProductCols.unit} FROM ${DbTables.materialProducts} mp
+         WHERE UPPER(TRIM(mp.${ProductCols.name})) = UPPER(TRIM(${DbTables.materialItems}.${MaterialCols.productName}))
+           AND TRIM(mp.${ProductCols.unit}) != ''
+         LIMIT 1),
+        ''
+      )
+      WHERE TRIM(${MaterialCols.itemType}) = ''
+    ''');
   }
 
   Future<bool> seedRealDataIfEmpty(Future<void> Function(String json) restoreFn) async {

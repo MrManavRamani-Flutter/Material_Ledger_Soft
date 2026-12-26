@@ -95,6 +95,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
         .firstOrNull;
     if (sp != null) {
       _category = sp.category;
+      row.typeCtrl.text = sp.unit;
       row.mmCtrl.text = CategorySpecs.usesMm(_category) && sp.mm > 0 ? '${sp.mm}' : '';
       row.mtrCtrl.text = CategorySpecs.usesMtr(_category) && sp.mtr > 0 ? '${sp.mtr}' : '';
       row.rateCtrl.text = CategorySpecs.formatRate(sp.rate);
@@ -105,6 +106,7 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
     final prod = state.products.where((p) => p.name.toLowerCase() == productName.toLowerCase()).firstOrNull;
     if (prod != null) {
       _category = prod.category;
+      row.typeCtrl.text = prod.unit;
       row.mmCtrl.text = CategorySpecs.usesMm(_category) && prod.defaultMm > 0 ? '${prod.defaultMm}' : '';
       row.mtrCtrl.text = CategorySpecs.usesMtr(_category) && prod.defaultMtr > 0 ? '${prod.defaultMtr}' : '';
       row.rateCtrl.text = CategorySpecs.formatRate(prod.defaultRate);

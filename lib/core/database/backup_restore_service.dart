@@ -187,10 +187,12 @@ class BackupRestoreService {
         await txn.insert(DbTables.suppliers, s.toMap()..remove(SupplierCols.id), conflictAlgorithm: ConflictAlgorithm.replace);
       }
 
+      final prodUnitMap = <String, String>{};
       for (final raw in _pickList(data, [BackupKeys.materialProducts])) {
         if (raw is! Map) continue;
         final p = MaterialProduct.fromMap(Map<String, dynamic>.from(raw));
         if (p.name.isEmpty) continue;
+        if (p.unit.trim().isNotEmpty) prodUnitMap[p.name] = p.unit.trim();
         final ex = await txn.query(DbTables.materialProducts, where: 'LOWER(${ProductCols.name}) = LOWER(?)', whereArgs: [p.name]);
         if (ex.isNotEmpty) {
           await txn.update(DbTables.materialProducts, p.toMap()..remove(ProductCols.id), where: '${ProductCols.id} = ?', whereArgs: [ex.first[ProductCols.id]]);
@@ -199,10 +201,14 @@ class BackupRestoreService {
         await txn.insert(DbTables.materialProducts, p.toMap()..remove(ProductCols.id), conflictAlgorithm: ConflictAlgorithm.replace);
       }
 
+      final spUnitMap = <String, String>{};
       for (final raw in _pickList(data, [BackupKeys.supplierProducts])) {
         if (raw is! Map) continue;
         final sp = SupplierProductModel.fromMap(Map<String, dynamic>.from(raw));
         if (sp.supplierName.isEmpty || sp.productName.isEmpty) continue;
+        if (sp.unit.trim().isNotEmpty) {
+          spUnitMap['${sp.supplierName}|${sp.productName}'] = sp.unit.trim();
+        }
         if (effectiveMerge) {
           final ex = await txn.query(
             DbTables.supplierProducts,
@@ -219,8 +225,14 @@ class BackupRestoreService {
 
       for (final raw in _pickList(data, [BackupKeys.materialItems, BackupKeys.legacyMaterials])) {
         if (raw is! Map) continue;
-        final item = MaterialEntry.fromMap(Map<String, dynamic>.from(raw));
+        var item = MaterialEntry.fromMap(Map<String, dynamic>.from(raw));
         if (item.productName.isEmpty) continue;
+        if (item.itemType.trim().isEmpty) {
+          final fallbackUnit = spUnitMap['${item.supplierName}|${item.productName}'] ?? prodUnitMap[item.productName] ?? '';
+          if (fallbackUnit.isNotEmpty) {
+            item = item.copyWith(itemType: fallbackUnit);
+          }
+        }
         if (effectiveMerge) {
           final ex = await txn.query(
             DbTables.materialItems,

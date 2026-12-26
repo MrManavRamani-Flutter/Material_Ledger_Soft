@@ -103,7 +103,18 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
       _challanCtrl = TextEditingController(text: ex.challanNo);
       _paidCtrl = TextEditingController(text: ex.paidAmount.toStringAsFixed(2));
       for (final item in ex.items) {
-        _rows.add(_ChallanItemDraft.fromEntry(item));
+        final draft = _ChallanItemDraft.fromEntry(item);
+        if (draft.typeCtrl.text.trim().isEmpty) {
+          final sp = state.supplierProducts
+              .where((x) =>
+                  x.supplierName.toLowerCase() == _supplier.toLowerCase() &&
+                  x.productName.toLowerCase() == item.productName.toLowerCase())
+              .firstOrNull;
+          if (sp != null && sp.unit.isNotEmpty) {
+            draft.typeCtrl.text = sp.unit;
+          }
+        }
+        _rows.add(draft);
       }
       if (_rows.isEmpty) _rows.add(_ChallanItemDraft());
     } else {
@@ -140,6 +151,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
         .firstOrNull;
     if (sp != null) {
       _category = sp.category;
+      row.typeCtrl.text = sp.unit;
       row.mmCtrl.text = CategorySpecs.usesMm(_category) && sp.mm > 0 ? '${sp.mm}' : '';
       row.mtrCtrl.text = CategorySpecs.usesMtr(_category) && sp.mtr > 0 ? '${sp.mtr}' : '';
       row.rateCtrl.text = CategorySpecs.formatRate(sp.rate);
