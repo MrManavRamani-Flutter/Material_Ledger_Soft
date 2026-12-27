@@ -35,18 +35,7 @@ class AppDropdown<T> extends StatelessWidget {
           ),
           const SizedBox(height: 5),
         ],
-        DropdownButtonFormField<T>(
-          key: ValueKey(value),
-          initialValue: value,
-          items: items,
-          onChanged: onChanged,
-          isExpanded: true,
-          dropdownColor: AppTheme.cardBg(context, prefs),
-          style: TextStyle(
-            fontSize: AppTheme.scaled(13, prefs),
-            fontWeight: FontWeight.w600,
-            color: AppTheme.textPrimary(context, prefs),
-          ),
+        InputDecorator(
           decoration: InputDecoration(
             isDense: true,
             filled: true,
@@ -59,6 +48,21 @@ class AppDropdown<T> extends StatelessWidget {
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(prefs.borderRadius),
               borderSide: BorderSide(color: border),
+            ),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<T>(
+              value: value,
+              items: items,
+              onChanged: onChanged,
+              isExpanded: true,
+              isDense: true,
+              dropdownColor: AppTheme.cardBg(context, prefs),
+              style: TextStyle(
+                fontSize: AppTheme.scaled(13, prefs),
+                fontWeight: FontWeight.w600,
+                color: AppTheme.textPrimary(context, prefs),
+              ),
             ),
           ),
         ),

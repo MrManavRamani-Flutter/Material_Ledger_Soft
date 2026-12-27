@@ -80,7 +80,10 @@ class _SupplierProductsScreenState extends State<SupplierProductsScreen> {
     final activeUnit = unitOptions.contains(_unitFilter) ? _unitFilter : 'All Units';
     final q = _searchCtrl.text.trim().toLowerCase();
     final products = allProducts.where((sp) {
-      if (_categoryFilter != AppStrings.catAll && sp.category != _categoryFilter) return false;
+      if (_categoryFilter != AppStrings.catAll &&
+          sp.category.trim().toLowerCase() != _categoryFilter.trim().toLowerCase()) {
+        return false;
+      }
       if (activeUnit != 'All Units' && sp.unit.trim().toLowerCase() != activeUnit.toLowerCase()) return false;
       if (_rateFilter == 'Zero (₹0)' && sp.rate > 0) return false;
       if (_rateFilter == 'Fixed (> ₹0)' && sp.rate <= 0) return false;
@@ -245,42 +248,62 @@ class _SupplierProductsScreenState extends State<SupplierProductsScreen> {
                   ),
                   SizedBox(
                     width: 135,
-                    child: DropdownButtonFormField<String>(
-                      key: ValueKey('sp_unit_$activeUnit'),
-                      initialValue: activeUnit,
-                      isExpanded: true,
+                    child: InputDecorator(
                       decoration: const InputDecoration(
                         isDense: true,
-                        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         prefixIcon: Icon(Icons.straighten_rounded, size: 15),
                       ),
-                      items: unitOptions
-                          .map((u) => DropdownMenuItem(value: u, child: Text(u, overflow: TextOverflow.ellipsis)))
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) setState(() => _unitFilter = v);
-                      },
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          value: activeUnit,
+                          isExpanded: true,
+                          isDense: true,
+                          dropdownColor: AppTheme.cardBg(context, prefs),
+                          style: TextStyle(
+                            fontSize: AppTheme.scaled(12.5, prefs, context),
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textPrimary(context, prefs),
+                          ),
+                          items: unitOptions
+                              .map((u) => DropdownMenuItem(value: u, child: Text(u, overflow: TextOverflow.ellipsis)))
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null) setState(() => _unitFilter = v);
+                          },
+                        ),
+                      ),
                     ),
                   ),
                   SizedBox(
                     width: 140,
-                    child: DropdownButtonFormField<String>(
-                      key: ValueKey('sp_rate_$_rateFilter'),
-                      initialValue: _rateFilter,
-                      isExpanded: true,
+                    child: InputDecorator(
                       decoration: const InputDecoration(
                         isDense: true,
-                        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         prefixIcon: Icon(Icons.currency_rupee_rounded, size: 15),
                       ),
-                      items: const [
-                        DropdownMenuItem(value: 'All Rates', child: Text('All Rates')),
-                        DropdownMenuItem(value: 'Fixed (> ₹0)', child: Text('Fixed (> ₹0)')),
-                        DropdownMenuItem(value: 'Zero (₹0)', child: Text('Zero (₹0)')),
-                      ],
-                      onChanged: (v) {
-                        if (v != null) setState(() => _rateFilter = v);
-                      },
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          value: _rateFilter,
+                          isExpanded: true,
+                          isDense: true,
+                          dropdownColor: AppTheme.cardBg(context, prefs),
+                          style: TextStyle(
+                            fontSize: AppTheme.scaled(12.5, prefs, context),
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textPrimary(context, prefs),
+                          ),
+                          items: const [
+                            DropdownMenuItem(value: 'All Rates', child: Text('All Rates')),
+                            DropdownMenuItem(value: 'Fixed (> ₹0)', child: Text('Fixed (> ₹0)')),
+                            DropdownMenuItem(value: 'Zero (₹0)', child: Text('Zero (₹0)')),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) setState(() => _rateFilter = v);
+                          },
+                        ),
+                      ),
                     ),
                   ),
                   if (_hasActiveFilters)

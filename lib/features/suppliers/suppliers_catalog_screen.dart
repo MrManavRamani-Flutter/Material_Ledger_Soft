@@ -194,61 +194,91 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
       ),
       SizedBox(
         width: 175,
-        child: DropdownButtonFormField<String>(
-          key: ValueKey('sup_filter_$activeSup'),
-          initialValue: activeSup,
-          isExpanded: true,
+        child: InputDecorator(
           decoration: const InputDecoration(
             isDense: true,
-            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             prefixIcon: Icon(Icons.storefront_outlined, size: 15),
           ),
-          items: supplierNames
-              .map((s) => DropdownMenuItem(value: s, child: Text(s, overflow: TextOverflow.ellipsis)))
-              .toList(),
-          onChanged: (v) {
-            if (v != null) setState(() => _productSupplierFilter = v);
-          },
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: activeSup,
+              isExpanded: true,
+              isDense: true,
+              dropdownColor: AppTheme.cardBg(context, prefs),
+              style: TextStyle(
+                fontSize: AppTheme.scaled(12.5, prefs, context),
+                fontWeight: FontWeight.w600,
+                color: AppTheme.textPrimary(context, prefs),
+              ),
+              items: supplierNames
+                  .map((s) => DropdownMenuItem(value: s, child: Text(s, overflow: TextOverflow.ellipsis)))
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) setState(() => _productSupplierFilter = v);
+              },
+            ),
+          ),
         ),
       ),
       SizedBox(
         width: 130,
-        child: DropdownButtonFormField<String>(
-          key: ValueKey('unit_filter_$activeUnit'),
-          initialValue: activeUnit,
-          isExpanded: true,
+        child: InputDecorator(
           decoration: const InputDecoration(
             isDense: true,
-            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             prefixIcon: Icon(Icons.straighten_rounded, size: 15),
           ),
-          items: unitOptions
-              .map((u) => DropdownMenuItem(value: u, child: Text(u, overflow: TextOverflow.ellipsis)))
-              .toList(),
-          onChanged: (v) {
-            if (v != null) setState(() => _productUnitFilter = v);
-          },
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: activeUnit,
+              isExpanded: true,
+              isDense: true,
+              dropdownColor: AppTheme.cardBg(context, prefs),
+              style: TextStyle(
+                fontSize: AppTheme.scaled(12.5, prefs, context),
+                fontWeight: FontWeight.w600,
+                color: AppTheme.textPrimary(context, prefs),
+              ),
+              items: unitOptions
+                  .map((u) => DropdownMenuItem(value: u, child: Text(u, overflow: TextOverflow.ellipsis)))
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) setState(() => _productUnitFilter = v);
+              },
+            ),
+          ),
         ),
       ),
       SizedBox(
         width: 135,
-        child: DropdownButtonFormField<String>(
-          key: ValueKey('rate_filter_$_productRateFilter'),
-          initialValue: _productRateFilter,
-          isExpanded: true,
+        child: InputDecorator(
           decoration: const InputDecoration(
             isDense: true,
-            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             prefixIcon: Icon(Icons.currency_rupee_rounded, size: 15),
           ),
-          items: const [
-            DropdownMenuItem(value: 'All Rates', child: Text('All Rates')),
-            DropdownMenuItem(value: 'Fixed (> ₹0)', child: Text('Fixed (> ₹0)')),
-            DropdownMenuItem(value: 'Zero (₹0)', child: Text('Zero (₹0)')),
-          ],
-          onChanged: (v) {
-            if (v != null) setState(() => _productRateFilter = v);
-          },
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: _productRateFilter,
+              isExpanded: true,
+              isDense: true,
+              dropdownColor: AppTheme.cardBg(context, prefs),
+              style: TextStyle(
+                fontSize: AppTheme.scaled(12.5, prefs, context),
+                fontWeight: FontWeight.w600,
+                color: AppTheme.textPrimary(context, prefs),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'All Rates', child: Text('All Rates')),
+                DropdownMenuItem(value: 'Fixed (> ₹0)', child: Text('Fixed (> ₹0)')),
+                DropdownMenuItem(value: 'Zero (₹0)', child: Text('Zero (₹0)')),
+              ],
+              onChanged: (v) {
+                if (v != null) setState(() => _productRateFilter = v);
+              },
+            ),
+          ),
         ),
       ),
       if (_hasProductFilters)
@@ -265,7 +295,10 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
     final q = _searchCtrl.text.trim().toLowerCase();
     final list = state.suppliers.where((s) {
       final supCat = state.supplierPrimaryCategory(s.name);
-      if (_supplierCategoryFilter != AppStrings.catAll && supCat != _supplierCategoryFilter) return false;
+      if (_supplierCategoryFilter != AppStrings.catAll &&
+          supCat.trim().toLowerCase() != _supplierCategoryFilter.trim().toLowerCase()) {
+        return false;
+      }
       if (q.isEmpty) return true;
       return s.name.toLowerCase().contains(q) ||
           s.city.toLowerCase().contains(q) ||
@@ -387,7 +420,10 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
     final q = _searchCtrl.text.trim().toLowerCase();
     final list = state.supplierProducts.where((sp) {
       if (sp.supplierName.trim().isEmpty) return false;
-      if (_productCategoryFilter != AppStrings.catAll && sp.category != _productCategoryFilter) return false;
+      if (_productCategoryFilter != AppStrings.catAll &&
+          sp.category.trim().toLowerCase() != _productCategoryFilter.trim().toLowerCase()) {
+        return false;
+      }
       if (_productSupplierFilter != 'All Suppliers' &&
           sp.supplierName.trim().toLowerCase() != _productSupplierFilter.trim().toLowerCase()) {
         return false;
