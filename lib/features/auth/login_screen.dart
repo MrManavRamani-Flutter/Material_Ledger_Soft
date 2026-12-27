@@ -211,6 +211,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       FilledButton(
                         style: FilledButton.styleFrom(
                           backgroundColor: accent,
+                          foregroundColor: AppTheme.contrastText(accent),
                           padding: const EdgeInsets.symmetric(vertical: 15),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),

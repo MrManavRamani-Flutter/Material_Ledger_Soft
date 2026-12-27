@@ -487,18 +487,25 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
                         flex: 14,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: DropdownButtonFormField<String>(
-                            key: ValueKey('sup_cat_${idx}_${r.category}'),
-                            initialValue: r.category,
-                            isExpanded: true,
-                            dropdownColor: AppTheme.cardBg(context, prefs),
-                            decoration: const InputDecoration(isDense: true),
-                            items: const [
-                              DropdownMenuItem(value: AppStrings.catSequence, child: Text(AppStrings.catSequence)),
-                              DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
-                              DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
-                            ],
-                            onChanged: (v) => setState(() => r.category = v ?? r.category),
+                          child: InputDecorator(
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            ),
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<String>(
+                                value: r.category,
+                                isExpanded: true,
+                                isDense: true,
+                                dropdownColor: AppTheme.cardBg(context, prefs),
+                                items: const [
+                                  DropdownMenuItem(value: AppStrings.catSequence, child: Text(AppStrings.catSequence)),
+                                  DropdownMenuItem(value: AppStrings.catBeads, child: Text(AppStrings.catBeads)),
+                                  DropdownMenuItem(value: AppStrings.catThread, child: Text(AppStrings.catThread)),
+                                ],
+                                onChanged: (v) => setState(() => r.category = v ?? r.category),
+                              ),
+                            ),
                           ),
                         ),
                       ),
