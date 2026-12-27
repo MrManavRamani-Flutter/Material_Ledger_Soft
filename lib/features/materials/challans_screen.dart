@@ -1,11 +1,9 @@
-import 'package:excel/excel.dart' as xl;
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_strings.dart';
+import '../../core/export/material_excel_service.dart';
 import '../../core/export/material_pdf_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_parse_utils.dart';
@@ -20,6 +18,7 @@ import '../../core/widgets/date_filter_controls.dart';
 import '../../core/widgets/excel_grid_table.dart';
 import '../../core/widgets/product_ledger_view.dart';
 import '../../models/app_preferences.dart';
+import '../../models/material_entry.dart';
 import '../../providers/material_state.dart';
 import 'challan_details_screen.dart';
 import 'challan_form_screen.dart';
@@ -82,45 +81,13 @@ class _ChallansScreenState extends State<ChallansScreen> {
     });
   }
 
-  Future<void> _exportExcel(List<ChallanSummary> list) async {
-    final book = xl.Excel.createExcel();
-    book.rename('Sheet1', 'Challans');
-    final sheet = book['Challans'];
-    sheet.appendRow([
-      xl.TextCellValue(AppStrings.colDate),
-      xl.TextCellValue(AppStrings.colChallan),
-      xl.TextCellValue(AppStrings.colSupplier),
-      xl.TextCellValue(AppStrings.colCategory),
-      xl.TextCellValue('Items'),
-      xl.TextCellValue('Products'),
-      xl.TextCellValue(AppStrings.colAmount),
-      xl.TextCellValue(AppStrings.colPaid),
-      xl.TextCellValue(AppStrings.colDue),
-      xl.TextCellValue(AppStrings.colStatus),
-    ]);
-    for (final ch in list) {
-      sheet.appendRow([
-        xl.TextCellValue(DateParseUtils.formatDmy(ch.date)),
-        xl.TextCellValue(ch.challanNo),
-        xl.TextCellValue(ch.supplierName),
-        xl.TextCellValue(ch.categories.join(', ')),
-        xl.IntCellValue(ch.items.length),
-        xl.TextCellValue(ch.productPreview),
-        xl.DoubleCellValue(ch.totalAmount),
-        xl.DoubleCellValue(ch.paidAmount),
-        xl.DoubleCellValue(ch.remainingAmount),
-        xl.TextCellValue(ch.status),
-      ]);
-    }
-    final bytes = book.encode();
-    if (bytes == null) return;
-    final uri = await FilePicker.saveFile(
-      dialogTitle: 'Export Challans Excel',
-      fileName: 'Challan_Register_${DateFormat('dd-MM-yyyy').format(DateTime.now())}.xlsx',
-      bytes: Uint8List.fromList(bytes),
-    );
-    if (uri != null && mounted) AppSnackBar.showSuccess(context, message: 'Excel exported: ${uri.toFilePath()}');
-  }
+  Future<void> _exportExcel(List<ChallanSummary> list, List<MaterialEntry> items) =>
+      MaterialExcelService.exportChallansOrLedger(
+        context,
+        challans: list,
+        items: items,
+        productLedger: _viewMode == 2,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -249,7 +216,7 @@ class _ChallansScreenState extends State<ChallansScreen> {
               partyName: safeSupplier,
             ),
           ),
-        if (list.isNotEmpty) AppShortcuts.action(prefs, ShortcutAction.exportOrEdit, () => _exportExcel(list)),
+        if (list.isNotEmpty) AppShortcuts.action(prefs, ShortcutAction.exportOrEdit, () => _exportExcel(list, allFilteredItems)),
       ]),
       child: Column(
       children: [
@@ -342,7 +309,7 @@ class _ChallansScreenState extends State<ChallansScreen> {
                         label: ShortcutButtonLabel(text: AppStrings.btnPdfPreview, action: ShortcutAction.pdfPreview, prefs: prefs),
                       ),
                       OutlinedButton.icon(
-                        onPressed: list.isEmpty ? null : () => _exportExcel(list),
+                        onPressed: list.isEmpty ? null : () => _exportExcel(list, allFilteredItems),
                         icon: const Icon(Icons.table_view_rounded, size: 16),
                         label: ShortcutButtonLabel(text: AppStrings.btnExportExcel, action: ShortcutAction.exportOrEdit, prefs: prefs),
                       ),
@@ -508,6 +475,52 @@ class _ChallansScreenState extends State<ChallansScreen> {
                   onPressed: _resetFilters,
                   icon: const Icon(Icons.clear_all_rounded, size: 16),
                   label: const Text(AppStrings.btnResetFilters),
+                ),
+              ],
+            ),
+          ),
+        if (_activeFilterCount > 0 && !_showFilters)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 2),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (_dateFilter.isActive)
+                  InputChip(
+                    label: Text(_dateFilter.label()),
+                    onDeleted: () => setState(() => _dateFilter = DateFilterValue.all),
+                  ),
+                if (safeSupplier != 'All Suppliers')
+                  InputChip(
+                    label: Text('Supplier: $safeSupplier'),
+                    onDeleted: () => setState(() => _supplierFilter = 'All Suppliers'),
+                  ),
+                if (safeChallan != 'All Challans')
+                  InputChip(
+                    label: Text('Challan: #$safeChallan'),
+                    onDeleted: () => setState(() => _challanFilter = 'All Challans'),
+                  ),
+                if (safeProduct != 'All Products')
+                  InputChip(
+                    label: Text('Product: $safeProduct'),
+                    onDeleted: () => setState(() => _productFilter = 'All Products'),
+                  ),
+                if (_categoryFilter != AppStrings.catAll)
+                  InputChip(
+                    label: Text('Category: $_categoryFilter'),
+                    onDeleted: () => setState(() => _categoryFilter = AppStrings.catAll),
+                  ),
+                if (_sortBy != 'newest')
+                  InputChip(
+                    label: Text('Sort: $_sortBy'),
+                    onDeleted: () => setState(() => _sortBy = 'newest'),
+                  ),
+                TextButton(
+                  onPressed: _resetFilters,
+                  child: Text('Clear All', style: TextStyle(color: accent, fontWeight: FontWeight.w700)),
                 ),
               ],
             ),
