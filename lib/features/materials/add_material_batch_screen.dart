@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/category_specs.dart';
 import '../../core/utils/uppercase_text_formatter.dart';
+import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_date_input_field.dart';
 import '../../core/widgets/app_dropdown.dart';
 import '../../core/widgets/app_password_dialog.dart';
@@ -139,6 +141,34 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
   }
 
   Future<void> _saveAll(LedgerState state) async {
+    final challanNo = _challanCtrl.text.trim();
+    if (challanNo.isNotEmpty) {
+      final matches = state.findMatchingChallans(challanNo, supplierName: _supplier);
+      final cur = state.prefs.currencySymbol;
+      String fmtMatches(List list) => list
+          .take(3)
+          .map((c) => '#${c.challanNo} (${c.supplierName.isEmpty ? "Direct" : c.supplierName} • ${DateFormat('dd-MM-yyyy').format(c.date)} • $cur${c.totalAmount.toStringAsFixed(2)})')
+          .join(', ');
+      if (matches.exact.isNotEmpty) {
+        AppSnackBar.showWarning(
+          context,
+          message: 'Duplicate Challan not allowed! Existing: ${fmtMatches(matches.exact)}',
+        );
+        return;
+      }
+      if (matches.similar.isNotEmpty) {
+        final proceed = await AppConfirmDialog.show(
+          context,
+          title: 'Similar Challan Number Found',
+          message: 'Challan #$challanNo looks similar to:\n${fmtMatches(matches.similar)}\n\nDo you still want to save?',
+          confirmLabel: 'Save Anyway',
+          confirmColor: Colors.amber.shade700,
+          icon: Icons.warning_amber_rounded,
+          prefs: state.prefs,
+        );
+        if (!proceed || !mounted) return;
+      }
+    }
     final validRows = _rows.where((r) => r.productCtrl.text.trim().isNotEmpty && r.qty > 0).toList();
     if (validRows.isEmpty) {
       AppSnackBar.showWarning(context, message: 'Enter at least one Product with Qty > 0.');
@@ -334,7 +364,14 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                   }),
                 ),
                 const SizedBox(width: 12),
-                Expanded(child: AppTextField(label: AppStrings.colChallan, controller: _challanCtrl, prefs: prefs)),
+                Expanded(
+                  child: AppTextField(
+                    label: AppStrings.colChallan,
+                    controller: _challanCtrl,
+                    prefs: prefs,
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
                 const SizedBox(width: 12),
                 Expanded(child: AppTextField(label: 'Challan Paid (₹)', controller: _paidCtrl, prefs: prefs, keyboardType: const TextInputType.numberWithOptions(decimal: true))),
                 const SizedBox(width: 12),
@@ -345,6 +382,43 @@ class _AddMaterialBatchScreenState extends State<AddMaterialBatchScreen> {
                 ),
               ],
             ),
+          ),
+          Builder(
+            builder: (context) {
+              final ch = _challanCtrl.text.trim();
+              if (ch.isEmpty) return const SizedBox.shrink();
+              final matches = state.findMatchingChallans(ch, supplierName: _supplier);
+              if (matches.exact.isEmpty && matches.similar.isEmpty) return const SizedBox.shrink();
+              final isExact = matches.exact.isNotEmpty;
+              final list = isExact ? matches.exact : matches.similar;
+              final bannerColor = isExact ? AppTheme.dangerRed : Colors.amber.shade700;
+              final summary = list
+                  .take(3)
+                  .map((c) => '#${c.challanNo} (${c.supplierName.isEmpty ? "Direct" : c.supplierName} • ${DateFormat('dd-MM-yyyy').format(c.date)})')
+                  .join(', ');
+              return Container(
+                width: double.infinity,
+                margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: bannerColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(prefs.borderRadius),
+                  border: Border.all(color: bannerColor.withValues(alpha: 0.7)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(isExact ? Icons.error_outline_rounded : Icons.warning_amber_rounded, size: 16, color: bannerColor),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        isExact ? 'Duplicate Challan! $summary already exists.' : 'Similar Challan found: $summary',
+                        style: TextStyle(fontSize: AppTheme.scaled(12, prefs, context), fontWeight: FontWeight.w700, color: bannerColor),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

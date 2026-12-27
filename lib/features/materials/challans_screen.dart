@@ -599,18 +599,19 @@ class _ChallansScreenState extends State<ChallansScreen> {
             ),
           ),
         ),
-        AppPaginationBar(
-          currentPage: safePage,
-          totalPages: totalPages,
-          totalItems: activeTotal,
-          rowsPerPage: _rowsPerPage,
-          prefs: prefs,
-          onPageChanged: (p) => setState(() => _page = p),
-          onRowsPerPageChanged: (n) => setState(() {
-            _rowsPerPage = n;
-            _page = 1;
-          }),
-        ),
+        if (_viewMode != 2)
+          AppPaginationBar(
+            currentPage: safePage,
+            totalPages: totalPages,
+            totalItems: activeTotal,
+            rowsPerPage: _rowsPerPage,
+            prefs: prefs,
+            onPageChanged: (p) => setState(() => _page = p),
+            onRowsPerPageChanged: (n) => setState(() {
+              _rowsPerPage = n;
+              _page = 1;
+            }),
+          ),
       ],
     ),
     );
