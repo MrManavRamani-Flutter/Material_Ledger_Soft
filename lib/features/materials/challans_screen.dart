@@ -17,6 +17,7 @@ import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/app_status_badge.dart';
 import '../../core/widgets/excel_grid_table.dart';
+import '../../core/widgets/product_ledger_view.dart';
 import '../../models/app_preferences.dart';
 import '../../providers/material_state.dart';
 import 'challan_details_screen.dart';
@@ -42,7 +43,7 @@ class _ChallansScreenState extends State<ChallansScreen> {
   String _sortBy = 'newest';
   DateTimeRange? _dateRange;
   bool _showFilters = false;
-  bool _itemView = false;
+  int _viewMode = 0; // 0 = Challan View, 1 = Item-wise View, 2 = Product Ledger
   int _page = 1;
   int _rowsPerPage = 25;
 
@@ -163,7 +164,7 @@ class _ChallansScreenState extends State<ChallansScreen> {
     });
 
     final allFilteredItems = list.expand((c) => c.items).toList();
-    final activeTotal = _itemView ? allFilteredItems.length : list.length;
+    final activeTotal = _viewMode == 1 ? allFilteredItems.length : list.length;
     final totalPages = _rowsPerPage <= 0 ? 1 : (activeTotal == 0 ? 1 : ((activeTotal - 1) ~/ _rowsPerPage) + 1);
     final safePage = _page.clamp(1, totalPages);
     final paged = _rowsPerPage <= 0 ? list : list.skip((safePage - 1) * _rowsPerPage).take(_rowsPerPage).toList();
@@ -193,10 +194,12 @@ class _ChallansScreenState extends State<ChallansScreen> {
             ShortcutAction.pdfPreview,
             () => MaterialPdfService.openPreviewDialog(
               context,
-              title: 'Challan Register Report',
+              title: _viewMode == 2 ? 'Product Ledger' : 'Challan Register Report',
               subtitle: '$safeSupplier • $_categoryFilter • $_statusFilter',
               items: allFilteredItems,
               prefs: prefs,
+              productLedger: _viewMode == 2,
+              partyName: safeSupplier,
             ),
           ),
         if (list.isNotEmpty) AppShortcuts.action(prefs, ShortcutAction.exportOrEdit, () => _exportExcel(list)),
@@ -281,10 +284,12 @@ class _ChallansScreenState extends State<ChallansScreen> {
                             ? null
                             : () => MaterialPdfService.openPreviewDialog(
                                   context,
-                                  title: 'Challan Register Report',
+                                  title: _viewMode == 2 ? 'Product Ledger' : 'Challan Register Report',
                                   subtitle: '$safeSupplier • $_categoryFilter • $_statusFilter',
                                   items: allFilteredItems,
                                   prefs: prefs,
+                                  productLedger: _viewMode == 2,
+                                  partyName: safeSupplier,
                                 ),
                         icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
                         label: ShortcutButtonLabel(text: AppStrings.btnPdfPreview, action: ShortcutAction.pdfPreview, prefs: prefs),
@@ -320,14 +325,15 @@ class _ChallansScreenState extends State<ChallansScreen> {
                     runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      SegmentedButton<bool>(
+                      SegmentedButton<int>(
                         segments: const [
-                          ButtonSegment(value: false, label: Text('Challan View')),
-                          ButtonSegment(value: true, label: Text('Item-wise View')),
+                          ButtonSegment(value: 0, label: Text('Challan View')),
+                          ButtonSegment(value: 1, label: Text('Item-wise View')),
+                          ButtonSegment(value: 2, label: Text('Product Ledger')),
                         ],
-                        selected: {_itemView},
+                        selected: {_viewMode},
                         onSelectionChanged: (v) => setState(() {
-                          _itemView = v.first;
+                          _viewMode = v.first;
                           _page = 1;
                         }),
                       ),
@@ -476,7 +482,19 @@ class _ChallansScreenState extends State<ChallansScreen> {
                 borderRadius: BorderRadius.circular(prefs.borderRadius),
                 border: Border.all(color: AppTheme.border(context, prefs)),
               ),
-              child: _itemView
+              child: _viewMode == 2
+                  ? ProductLedgerView(
+                      items: allFilteredItems,
+                      prefs: prefs,
+                      partyLabel: safeSupplier,
+                      onTapEntry: (item) => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ChallanDetailsScreen(challanNo: item.challanNo, supplierName: item.supplierName),
+                        ),
+                      ),
+                    )
+                  : _viewMode == 1
                   ? _buildItemWiseTable(context, state, prefs, accent, cur, pagedItems, startIdx)
                   : ExcelGridTable(
                       prefs: prefs,

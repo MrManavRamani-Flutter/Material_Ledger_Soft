@@ -32,6 +32,7 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
   late TextEditingController _subtitleCtrl;
   late TextEditingController _footerCtrl;
 
+  bool _productLedgerFormat = false;
   bool _groupChallan = true;
   bool _showChallanSubtotals = true;
   bool _showPaidDue = true;
@@ -125,6 +126,8 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
               subtitle: autoSubtitle,
               items: filtered,
               prefs: prefs,
+              productLedger: _productLedgerFormat,
+              partyName: _supplier,
             ),
           ),
       ]),
@@ -148,6 +151,20 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
                     const SizedBox(width: 8),
                     Text('PDF Report Builder', style: TextStyle(fontSize: AppTheme.scaled(15, prefs, context), fontWeight: FontWeight.w800)),
                   ],
+                ),
+                const SizedBox(height: 14),
+                Text('Report Format', style: TextStyle(fontSize: AppTheme.scaled(11.5, prefs, context), fontWeight: FontWeight.w700, color: accent)),
+                const SizedBox(height: 8),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Challan')),
+                    ButtonSegment(value: true, label: Text('Product Ledger')),
+                  ],
+                  selected: {_productLedgerFormat},
+                  onSelectionChanged: (v) => setState(() {
+                    _productLedgerFormat = v.first;
+                    _landscape = !_productLedgerFormat;
+                  }),
                 ),
                 const SizedBox(height: 14),
                 Text('Filters', style: TextStyle(fontSize: AppTheme.scaled(11.5, prefs, context), fontWeight: FontWeight.w700, color: accent)),
@@ -294,20 +311,31 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
               child: PdfPreview(
                 canChangeOrientation: false,
                 canChangePageFormat: false,
-                build: (_) => MaterialPdfService.buildMaterialReportPdf(
-                  title: _titleCtrl.text,
-                  subtitle: autoSubtitle,
-                  items: filtered,
-                  prefs: prefs,
-                  companyNameOverride: _companyCtrl.text,
-                  footerOverride: _footerCtrl.text,
-                  groupSameChallan: _groupChallan,
-                  showChallanSubtotals: _showChallanSubtotals,
-                  showPaidDue: _showPaidDue,
-                  showSummary: _showSummary,
-                  showFooter: _showFooter,
-                  landscape: _landscape,
-                ),
+                build: (_) => _productLedgerFormat
+                    ? MaterialPdfService.buildProductLedgerPdf(
+                        partyName: _supplier,
+                        subtitle: autoSubtitle,
+                        items: filtered,
+                        prefs: prefs,
+                        companyNameOverride: _companyCtrl.text,
+                        footerOverride: _footerCtrl.text,
+                        showFooter: _showFooter,
+                        landscape: _landscape,
+                      )
+                    : MaterialPdfService.buildMaterialReportPdf(
+                        title: _titleCtrl.text,
+                        subtitle: autoSubtitle,
+                        items: filtered,
+                        prefs: prefs,
+                        companyNameOverride: _companyCtrl.text,
+                        footerOverride: _footerCtrl.text,
+                        groupSameChallan: _groupChallan,
+                        showChallanSubtotals: _showChallanSubtotals,
+                        showPaidDue: _showPaidDue,
+                        showSummary: _showSummary,
+                        showFooter: _showFooter,
+                        landscape: _landscape,
+                      ),
               ),
             ),
           ),

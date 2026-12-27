@@ -9,7 +9,9 @@ import '../../models/app_preferences.dart';
 import '../../models/material_entry.dart';
 import '../constants/app_strings.dart';
 import '../theme/app_theme.dart';
+import '../utils/category_specs.dart';
 import '../utils/date_parse_utils.dart';
+import '../widgets/product_ledger_view.dart';
 
 /// Modern Material Ledger PDF generator with branded header, company details,
 /// KPI summary strip, grouped challan rows, status badges, and page-numbered footer.
@@ -408,6 +410,8 @@ abstract final class MaterialPdfService {
     required String subtitle,
     required List<MaterialEntry> items,
     required AppPreferences prefs,
+    bool productLedger = false,
+    String partyName = 'All Suppliers',
   }) async {
     final accent = AppTheme.parseColor(prefs.accentColorHex);
     await showDialog<void>(
@@ -434,16 +438,266 @@ abstract final class MaterialPdfService {
                 child: PdfPreview(
                   canChangeOrientation: false,
                   canChangePageFormat: false,
-                  build: (_) => buildMaterialReportPdf(
-                    title: title,
-                    subtitle: subtitle,
-                    items: items,
-                    prefs: prefs,
-                  ),
+                  build: (_) => productLedger
+                      ? buildProductLedgerPdf(
+                          partyName: partyName,
+                          subtitle: subtitle,
+                          items: items,
+                          prefs: prefs,
+                        )
+                      : buildMaterialReportPdf(
+                          title: title,
+                          subtitle: subtitle,
+                          items: items,
+                          prefs: prefs,
+                        ),
                 ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  /// Printed Product-wise Grouped Ledger PDF matching the classic Ledger format:
+  /// Header (Company + LEDGER + M/s. Party) -> Product Name -> Date | CH NO. | Qty | Rate | Amount -> Product Total -> Group Total.
+  static Future<Uint8List> buildProductLedgerPdf({
+    required String partyName,
+    required String subtitle,
+    required List<MaterialEntry> items,
+    required AppPreferences prefs,
+    String? companyNameOverride,
+    String? footerOverride,
+    bool showFooter = true,
+    bool landscape = false,
+  }) async {
+    final doc = pw.Document();
+    final grouped = ProductLedgerView.groupByProduct(items);
+    final grandQty = items.fold<double>(0.0, (s, i) => s + i.qty);
+    final grandAmt = items.fold<double>(0.0, (s, i) => s + i.amount);
+
+    final qtyFmt = NumberFormat('#,##,##0.000');
+    final amtFmt = NumberFormat('#,##,##0.00');
+    final dateFmt = DateFormat('dd/MM/yyyy');
+
+    final companyText = (companyNameOverride != null && companyNameOverride.trim().isNotEmpty)
+        ? companyNameOverride.trim()
+        : prefs.companyName;
+    final footerText = (footerOverride != null && footerOverride.trim().isNotEmpty)
+        ? footerOverride.trim()
+        : (prefs.pdfFooterNote.trim().isNotEmpty ? prefs.pdfFooterNote.trim() : 'Material Ledger • Product Ledger');
+
+    final contactParts = [
+      if (prefs.companyAddress.trim().isNotEmpty) _safe(prefs.companyAddress),
+      if (prefs.companyPhone.trim().isNotEmpty) 'Ph: ${_safe(prefs.companyPhone)}',
+      if (prefs.companyGst.trim().isNotEmpty) 'GSTIN: ${_safe(prefs.companyGst)}',
+    ];
+
+    final tableRows = <pw.TableRow>[
+      pw.TableRow(
+        decoration: const pw.BoxDecoration(
+          color: PdfColors.grey200,
+          border: pw.Border(
+            top: pw.BorderSide(color: PdfColors.black, width: 1.0),
+            bottom: pw.BorderSide(color: PdfColors.black, width: 1.0),
+          ),
+        ),
+        children: [
+          _ledgerCell('Product Name', bold: true, size: 8.5),
+          _ledgerCell('DATE', bold: true, size: 8.5),
+          _ledgerCell('CH NO.', bold: true, size: 8.5),
+          _ledgerCell('Qty', bold: true, size: 8.5, align: pw.TextAlign.right),
+          _ledgerCell('Rate', bold: true, size: 8.5, align: pw.TextAlign.right),
+          _ledgerCell('Amount', bold: true, size: 8.5, align: pw.TextAlign.right),
+        ],
+      ),
+    ];
+
+    for (final entry in grouped.entries) {
+      final prodName = entry.key;
+      final prodItems = entry.value;
+      final prodQty = prodItems.fold<double>(0.0, (s, i) => s + i.qty);
+      final prodAmt = prodItems.fold<double>(0.0, (s, i) => s + i.amount);
+
+      tableRows.add(
+        pw.TableRow(
+          decoration: const pw.BoxDecoration(
+            color: PdfColors.grey100,
+            border: pw.Border(
+              top: pw.BorderSide(color: PdfColors.black, width: 0.9),
+              bottom: pw.BorderSide(color: PdfColors.grey400, width: 0.5),
+            ),
+          ),
+          children: [
+            _ledgerCell(_safe(prodName), bold: true, size: 8.5),
+            _ledgerCell(''),
+            _ledgerCell(''),
+            _ledgerCell(''),
+            _ledgerCell(''),
+            _ledgerCell(''),
+          ],
+        ),
+      );
+
+      for (final item in prodItems) {
+        tableRows.add(
+          pw.TableRow(
+            decoration: const pw.BoxDecoration(
+              border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey300, width: 0.4)),
+            ),
+            children: [
+              _ledgerCell(''),
+              _ledgerCell(dateFmt.format(item.date), size: 8),
+              _ledgerCell(_safe(item.challanNo.trim().isEmpty ? '-' : item.challanNo.trim()), size: 8),
+              _ledgerCell(qtyFmt.format(item.qty), size: 8, align: pw.TextAlign.right),
+              _ledgerCell(CategorySpecs.formatRate(item.rate), size: 8, align: pw.TextAlign.right),
+              _ledgerCell(amtFmt.format(item.amount), size: 8, align: pw.TextAlign.right),
+            ],
+          ),
+        );
+      }
+
+      tableRows.add(
+        pw.TableRow(
+          decoration: const pw.BoxDecoration(
+            border: pw.Border(
+              top: pw.BorderSide(color: PdfColors.black, width: 0.8),
+              bottom: pw.BorderSide(color: PdfColors.black, width: 0.9),
+            ),
+          ),
+          children: [
+            _ledgerCell(''),
+            _ledgerCell(''),
+            _ledgerCell('Product Total', bold: true, size: 8.5),
+            _ledgerCell(qtyFmt.format(prodQty), bold: true, size: 8.5, align: pw.TextAlign.right),
+            _ledgerCell(''),
+            _ledgerCell(amtFmt.format(prodAmt), bold: true, size: 8.5, align: pw.TextAlign.right),
+          ],
+        ),
+      );
+    }
+
+    if (items.isNotEmpty) {
+      tableRows.add(
+        pw.TableRow(
+          decoration: const pw.BoxDecoration(
+            color: PdfColors.grey200,
+            border: pw.Border(
+              top: pw.BorderSide(color: PdfColors.black, width: 1.2),
+              bottom: pw.BorderSide(color: PdfColors.black, width: 1.2),
+            ),
+          ),
+          children: [
+            _ledgerCell(''),
+            _ledgerCell(''),
+            _ledgerCell('Group Total', bold: true, size: 9),
+            _ledgerCell(qtyFmt.format(grandQty), bold: true, size: 9, align: pw.TextAlign.right),
+            _ledgerCell(''),
+            _ledgerCell(amtFmt.format(grandAmt), bold: true, size: 9, align: pw.TextAlign.right),
+          ],
+        ),
+      );
+    }
+
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: landscape ? PdfPageFormat.a4.landscape : PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.fromLTRB(24, 20, 24, 20),
+        header: (_) => pw.Container(
+          padding: const pw.EdgeInsets.fromLTRB(10, 8, 10, 8),
+          decoration: pw.BoxDecoration(
+            border: pw.Border.all(color: PdfColors.black, width: 1.0),
+          ),
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+            children: [
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Expanded(
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Text(
+                          _safe(companyText).toUpperCase(),
+                          style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.black),
+                        ),
+                        if (contactParts.isNotEmpty) ...[
+                          pw.SizedBox(height: 2),
+                          pw.Text(contactParts.join('  |  '), style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey800)),
+                        ],
+                      ],
+                    ),
+                  ),
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.end,
+                    children: [
+                      pw.Text('LEDGER', style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold, color: PdfColors.black)),
+                      if (subtitle.trim().isNotEmpty)
+                        pw.Text(_safe(subtitle), style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700)),
+                    ],
+                  ),
+                ],
+              ),
+              pw.SizedBox(height: 6),
+              pw.Text(
+                'M/s. : ${_safe(partyName.trim().isEmpty ? 'All Suppliers' : partyName)}',
+                style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold, color: PdfColors.black),
+              ),
+            ],
+          ),
+        ),
+        footer: (ctx) => pw.Container(
+          padding: const pw.EdgeInsets.only(top: 6),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Text(showFooter ? _safe(footerText) : '', style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600)),
+              pw.Text('Page ${ctx.pageNumber} of ${ctx.pagesCount}', style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold)),
+            ],
+          ),
+        ),
+        build: (_) => [
+          pw.Table(
+            border: const pw.TableBorder(
+              left: pw.BorderSide(color: PdfColors.black, width: 1.0),
+              right: pw.BorderSide(color: PdfColors.black, width: 1.0),
+              bottom: pw.BorderSide(color: PdfColors.black, width: 1.0),
+            ),
+            columnWidths: const {
+              0: pw.FlexColumnWidth(24),
+              1: pw.FlexColumnWidth(14),
+              2: pw.FlexColumnWidth(14),
+              3: pw.FlexColumnWidth(16),
+              4: pw.FlexColumnWidth(14),
+              5: pw.FlexColumnWidth(18),
+            },
+            children: tableRows,
+          ),
+        ],
+      ),
+    );
+
+    return doc.save();
+  }
+
+  static pw.Widget _ledgerCell(
+    String text, {
+    bool bold = false,
+    double size = 8,
+    pw.TextAlign align = pw.TextAlign.left,
+  }) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      child: pw.Text(
+        text,
+        textAlign: align,
+        style: pw.TextStyle(
+          fontSize: size,
+          fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+          color: PdfColors.black,
         ),
       ),
     );
