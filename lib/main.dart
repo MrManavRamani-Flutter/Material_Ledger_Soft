@@ -118,8 +118,9 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
     ];
 
     NavigationRailDestination navItem(IconData icon, IconData activeIcon, String label, ShortcutAction action, int number) {
-      Widget buildIcon(IconData ic) {
-        if (!prefs.showShortcutHints) return Icon(ic);
+      Widget buildIcon(IconData ic, {required bool selected}) {
+        final iconColor = selected ? AppTheme.contrastText(accent) : AppTheme.textSecondary(context, prefs);
+        if (!prefs.showShortcutHints) return Icon(ic, color: iconColor);
         return SizedBox(
           width: 34,
           height: 28,
@@ -127,7 +128,7 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
             clipBehavior: Clip.none,
             alignment: Alignment.center,
             children: [
-              Icon(ic),
+              Icon(ic, color: iconColor),
               Positioned(
                 right: -2,
                 bottom: -2,
@@ -150,8 +151,8 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
       }
 
       return NavigationRailDestination(
-        icon: Tooltip(message: label, child: buildIcon(icon)),
-        selectedIcon: Tooltip(message: label, child: buildIcon(activeIcon)),
+        icon: Tooltip(message: label, child: buildIcon(icon, selected: false)),
+        selectedIcon: Tooltip(message: label, child: buildIcon(activeIcon, selected: true)),
         label: Text(label),
       );
     }
@@ -215,7 +216,9 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
                   ),
                 ),
               ),
-              selectedIconTheme: IconThemeData(color: accent),
+              indicatorColor: accent,
+              selectedIconTheme: IconThemeData(color: AppTheme.contrastText(accent)),
+              unselectedIconTheme: IconThemeData(color: AppTheme.textSecondary(context, prefs)),
               destinations: [
                 navItem(Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Challans & Ledger (${AppShortcuts.label(prefs, ShortcutAction.navChallans)})', ShortcutAction.navChallans, 1),
                 navItem(Icons.add_box_outlined, Icons.add_box_rounded, 'Add Challan (${AppShortcuts.label(prefs, ShortcutAction.navAddChallan)})', ShortcutAction.navAddChallan, 2),
