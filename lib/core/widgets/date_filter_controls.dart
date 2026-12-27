@@ -135,7 +135,7 @@ class DateFilterControls extends StatelessWidget {
         SizedBox(
           width: compact ? 138 : 150,
           child: AppDropdown<DateFilterMode>(
-            label: 'Date Filter',
+            label: 'Date',
             value: value.mode,
             prefs: prefs,
             items: const [

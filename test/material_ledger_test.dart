@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:flutter/services.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ledger/core/constants/app_strings.dart';
 import 'package:material_ledger/core/database/app_database.dart';
@@ -8,6 +8,7 @@ import 'package:material_ledger/core/export/material_pdf_service.dart';
 import 'package:material_ledger/core/utils/category_specs.dart';
 import 'package:material_ledger/core/widgets/app_date_input_field.dart';
 import 'package:material_ledger/core/widgets/app_shortcuts.dart';
+import 'package:material_ledger/core/widgets/date_filter_controls.dart';
 import 'package:material_ledger/models/app_preferences.dart';
 import 'package:material_ledger/models/material_entry.dart';
 import 'package:material_ledger/models/supplier_model.dart';
@@ -398,5 +399,27 @@ void main() {
 
     final jsonStr = await state.backupService.exportBackupJson();
     expect(jsonStr, contains(first.productName));
+  });
+
+  test('DateFilterValue matches strictly on MaterialEntry date field (single, month, range)', () {
+    final dec15 = DateTime(2026, 12, 15);
+    final dec20 = DateTime(2026, 12, 20);
+    final nov10 = DateTime(2026, 11, 10);
+
+    final single = DateFilterValue(mode: DateFilterMode.single, singleDate: dec15);
+    expect(single.matches(dec15), isTrue);
+    expect(single.matches(dec20), isFalse);
+
+    final month = DateFilterValue(mode: DateFilterMode.month, month: DateTime(2026, 12));
+    expect(month.matches(dec15), isTrue);
+    expect(month.matches(dec20), isTrue);
+    expect(month.matches(nov10), isFalse);
+
+    final range = DateFilterValue(
+      mode: DateFilterMode.range,
+      range: DateTimeRange(start: DateTime(2026, 12, 1), end: DateTime(2026, 12, 18)),
+    );
+    expect(range.matches(dec15), isTrue);
+    expect(range.matches(dec20), isFalse);
   });
 }

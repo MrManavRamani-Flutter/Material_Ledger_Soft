@@ -127,7 +127,7 @@ class _ChallansScreenState extends State<ChallansScreen> {
       if (safeProduct != 'All Products' && !ch.items.any((i) => i.productName.trim().toUpperCase() == safeProduct)) {
         return false;
       }
-      if (!_dateFilter.matches(ch.date)) return false;
+      if (!ch.items.any((i) => _dateFilter.matches(i.date))) return false;
       if (q.isNotEmpty) {
         final matchHeader = ch.challanNo.toLowerCase().contains(q) || ch.supplierName.toLowerCase().contains(q);
         final matchItems = ch.items.any((i) =>
@@ -161,7 +161,9 @@ class _ChallansScreenState extends State<ChallansScreen> {
 
     final allFilteredItems = list
         .expand((c) => c.items)
-        .where((i) => safeProduct == 'All Products' || i.productName.trim().toUpperCase() == safeProduct)
+        .where((i) =>
+            _dateFilter.matches(i.date) &&
+            (safeProduct == 'All Products' || i.productName.trim().toUpperCase() == safeProduct))
         .toList();
     if (_sortBy == 'product_asc') {
       allFilteredItems.sort((a, b) => a.productName.toLowerCase().compareTo(b.productName.toLowerCase()));
