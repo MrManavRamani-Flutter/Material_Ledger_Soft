@@ -16,6 +16,7 @@ import '../../core/widgets/app_pagination_bar.dart';
 import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/app_status_badge.dart';
+import '../../core/widgets/date_filter_controls.dart';
 import '../../core/widgets/excel_grid_table.dart';
 import '../../core/widgets/product_ledger_view.dart';
 import '../../models/app_preferences.dart';
@@ -39,9 +40,11 @@ class _ChallansScreenState extends State<ChallansScreen> {
   final _searchFocus = FocusNode();
   String _statusFilter = 'All Status';
   String _supplierFilter = 'All Suppliers';
+  String _challanFilter = 'All Challans';
+  String _productFilter = 'All Products';
   String _categoryFilter = AppStrings.catAll;
   String _sortBy = 'newest';
-  DateTimeRange? _dateRange;
+  DateFilterValue _dateFilter = DateFilterValue.all;
   bool _showFilters = false;
   int _viewMode = 0; // 0 = Challan View, 1 = Item-wise View, 2 = Product Ledger
   int _page = 1;
@@ -57,8 +60,10 @@ class _ChallansScreenState extends State<ChallansScreen> {
   int get _activeFilterCount {
     int c = 0;
     if (_supplierFilter != 'All Suppliers') c++;
+    if (_challanFilter != 'All Challans') c++;
+    if (_productFilter != 'All Products') c++;
     if (_categoryFilter != AppStrings.catAll) c++;
-    if (_dateRange != null) c++;
+    if (_dateFilter.isActive) c++;
     if (_sortBy != 'newest') c++;
     return c;
   }
@@ -67,9 +72,11 @@ class _ChallansScreenState extends State<ChallansScreen> {
     setState(() {
       _statusFilter = 'All Status';
       _supplierFilter = 'All Suppliers';
+      _challanFilter = 'All Challans';
+      _productFilter = 'All Products';
       _categoryFilter = AppStrings.catAll;
       _sortBy = 'newest';
-      _dateRange = null;
+      _dateFilter = DateFilterValue.all;
       _searchCtrl.clear();
       _page = 1;
     });
@@ -126,18 +133,34 @@ class _ChallansScreenState extends State<ChallansScreen> {
 
     final suppliers = state.challans.map((c) => c.supplierName).where((s) => s.isNotEmpty).toSet().toList()..sort();
     final safeSupplier = suppliers.contains(_supplierFilter) ? _supplierFilter : 'All Suppliers';
+    final challanNos = state.challans
+        .where((c) => safeSupplier == 'All Suppliers' || c.supplierName == safeSupplier)
+        .map((c) => c.challanNo.trim())
+        .where((no) => no.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    final safeChallan = challanNos.contains(_challanFilter) ? _challanFilter : 'All Challans';
+    final productNames = state.items
+        .where((i) =>
+            (safeSupplier == 'All Suppliers' || i.supplierName == safeSupplier) &&
+            (_categoryFilter == AppStrings.catAll || i.category == _categoryFilter))
+        .map((i) => i.productName.trim().toUpperCase())
+        .where((p) => p.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    final safeProduct = productNames.contains(_productFilter) ? _productFilter : 'All Products';
 
     final list = state.challans.where((ch) {
       if (_statusFilter != 'All Status' && ch.status != _statusFilter) return false;
       if (safeSupplier != 'All Suppliers' && ch.supplierName != safeSupplier) return false;
+      if (safeChallan != 'All Challans' && ch.challanNo.trim() != safeChallan) return false;
       if (_categoryFilter != AppStrings.catAll && !ch.categories.contains(_categoryFilter)) return false;
-      if (_dateRange != null) {
-        final d = DateParseUtils.dateOnly(ch.date);
-        if (d.isBefore(DateParseUtils.dateOnly(_dateRange!.start)) ||
-            d.isAfter(DateParseUtils.dateOnly(_dateRange!.end))) {
-          return false;
-        }
+      if (safeProduct != 'All Products' && !ch.items.any((i) => i.productName.trim().toUpperCase() == safeProduct)) {
+        return false;
       }
+      if (!_dateFilter.matches(ch.date)) return false;
       if (q.isNotEmpty) {
         final matchHeader = ch.challanNo.toLowerCase().contains(q) || ch.supplierName.toLowerCase().contains(q);
         final matchItems = ch.items.any((i) =>
@@ -153,6 +176,12 @@ class _ChallansScreenState extends State<ChallansScreen> {
       switch (_sortBy) {
         case 'oldest':
           return a.date.compareTo(b.date);
+        case 'challan_asc':
+          return a.challanNo.trim().toLowerCase().compareTo(b.challanNo.trim().toLowerCase());
+        case 'product_asc':
+          return a.productPreview.toLowerCase().compareTo(b.productPreview.toLowerCase());
+        case 'supplier_asc':
+          return a.supplierName.toLowerCase().compareTo(b.supplierName.toLowerCase());
         case 'amount_desc':
           return b.totalAmount.compareTo(a.totalAmount);
         case 'due_desc':
@@ -163,7 +192,25 @@ class _ChallansScreenState extends State<ChallansScreen> {
       }
     });
 
-    final allFilteredItems = list.expand((c) => c.items).toList();
+    final allFilteredItems = list
+        .expand((c) => c.items)
+        .where((i) => safeProduct == 'All Products' || i.productName.trim().toUpperCase() == safeProduct)
+        .toList();
+    if (_sortBy == 'product_asc') {
+      allFilteredItems.sort((a, b) => a.productName.toLowerCase().compareTo(b.productName.toLowerCase()));
+    } else if (_sortBy == 'challan_asc') {
+      allFilteredItems.sort((a, b) => a.challanNo.toLowerCase().compareTo(b.challanNo.toLowerCase()));
+    } else if (_sortBy == 'supplier_asc') {
+      allFilteredItems.sort((a, b) => a.supplierName.toLowerCase().compareTo(b.supplierName.toLowerCase()));
+    }
+    final filterSubtitle = [
+      safeSupplier,
+      if (safeChallan != 'All Challans') 'Challan #$safeChallan',
+      if (safeProduct != 'All Products') safeProduct,
+      _categoryFilter,
+      _statusFilter,
+      _dateFilter.label(),
+    ].join(' • ');
     final activeTotal = _viewMode == 1 ? allFilteredItems.length : list.length;
     final totalPages = _rowsPerPage <= 0 ? 1 : (activeTotal == 0 ? 1 : ((activeTotal - 1) ~/ _rowsPerPage) + 1);
     final safePage = _page.clamp(1, totalPages);
@@ -195,7 +242,7 @@ class _ChallansScreenState extends State<ChallansScreen> {
             () => MaterialPdfService.openPreviewDialog(
               context,
               title: _viewMode == 2 ? 'Product Ledger' : 'Challan Register Report',
-              subtitle: '$safeSupplier • $_categoryFilter • $_statusFilter',
+              subtitle: filterSubtitle,
               items: allFilteredItems,
               prefs: prefs,
               productLedger: _viewMode == 2,
@@ -285,7 +332,7 @@ class _ChallansScreenState extends State<ChallansScreen> {
                             : () => MaterialPdfService.openPreviewDialog(
                                   context,
                                   title: _viewMode == 2 ? 'Product Ledger' : 'Challan Register Report',
-                                  subtitle: '$safeSupplier • $_categoryFilter • $_statusFilter',
+                                  subtitle: filterSubtitle,
                                   items: allFilteredItems,
                                   prefs: prefs,
                                   productLedger: _viewMode == 2,
@@ -363,23 +410,57 @@ class _ChallansScreenState extends State<ChallansScreen> {
               crossAxisAlignment: WrapCrossAlignment.end,
               children: [
                 SizedBox(
-                  width: 220,
+                  width: 200,
                   child: AppDropdown<String>(
                     label: 'Supplier / Party',
                     value: safeSupplier,
                     prefs: prefs,
                     items: [
                       const DropdownMenuItem(value: 'All Suppliers', child: Text('All Suppliers')),
-                      ...suppliers.map((s) => DropdownMenuItem(value: s, child: Text(s))),
+                      ...suppliers.map((s) => DropdownMenuItem(value: s, child: Text(s, overflow: TextOverflow.ellipsis))),
                     ],
                     onChanged: (v) => setState(() {
                       _supplierFilter = v ?? 'All Suppliers';
+                      _challanFilter = 'All Challans';
+                      _productFilter = 'All Products';
                       _page = 1;
                     }),
                   ),
                 ),
                 SizedBox(
-                  width: 160,
+                  width: 150,
+                  child: AppDropdown<String>(
+                    label: 'Challan No',
+                    value: safeChallan,
+                    prefs: prefs,
+                    items: [
+                      const DropdownMenuItem(value: 'All Challans', child: Text('All Challans')),
+                      ...challanNos.map((c) => DropdownMenuItem(value: c, child: Text('#$c'))),
+                    ],
+                    onChanged: (v) => setState(() {
+                      _challanFilter = v ?? 'All Challans';
+                      _page = 1;
+                    }),
+                  ),
+                ),
+                SizedBox(
+                  width: 200,
+                  child: AppDropdown<String>(
+                    label: 'Product Name',
+                    value: safeProduct,
+                    prefs: prefs,
+                    items: [
+                      const DropdownMenuItem(value: 'All Products', child: Text('All Products')),
+                      ...productNames.map((p) => DropdownMenuItem(value: p, child: Text(p, overflow: TextOverflow.ellipsis))),
+                    ],
+                    onChanged: (v) => setState(() {
+                      _productFilter = v ?? 'All Products';
+                      _page = 1;
+                    }),
+                  ),
+                ),
+                SizedBox(
+                  width: 145,
                   child: AppDropdown<String>(
                     label: AppStrings.colCategory,
                     value: _categoryFilter,
@@ -392,6 +473,7 @@ class _ChallansScreenState extends State<ChallansScreen> {
                     ],
                     onChanged: (v) => setState(() {
                       _categoryFilter = v ?? AppStrings.catAll;
+                      _productFilter = 'All Products';
                       _page = 1;
                     }),
                   ),
@@ -403,33 +485,24 @@ class _ChallansScreenState extends State<ChallansScreen> {
                     value: _sortBy,
                     prefs: prefs,
                     items: const [
-                      DropdownMenuItem(value: 'newest', child: Text('Newest Date First')),
-                      DropdownMenuItem(value: 'oldest', child: Text('Oldest Date First')),
+                      DropdownMenuItem(value: 'newest', child: Text('Date (Newest First)')),
+                      DropdownMenuItem(value: 'oldest', child: Text('Date (Oldest First)')),
+                      DropdownMenuItem(value: 'challan_asc', child: Text('Challan No (A → Z)')),
+                      DropdownMenuItem(value: 'product_asc', child: Text('Product Name (A → Z)')),
+                      DropdownMenuItem(value: 'supplier_asc', child: Text('Supplier Name (A → Z)')),
                       DropdownMenuItem(value: 'amount_desc', child: Text('Highest Amount')),
                       DropdownMenuItem(value: 'due_desc', child: Text('Highest Due')),
                     ],
                     onChanged: (v) => setState(() => _sortBy = v ?? 'newest'),
                   ),
                 ),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final picked = await showDateRangePicker(
-                      context: context,
-                      firstDate: DateTime(2015),
-                      lastDate: DateTime(2050),
-                      initialDateRange: _dateRange,
-                    );
-                    if (picked != null && mounted) {
-                      setState(() {
-                        _dateRange = picked;
-                        _page = 1;
-                      });
-                    }
-                  },
-                  icon: const Icon(Icons.date_range_rounded, size: 16),
-                  label: Text(_dateRange == null
-                      ? 'All Dates'
-                      : '${DateParseUtils.formatDmy(_dateRange!.start)} → ${DateParseUtils.formatDmy(_dateRange!.end)}'),
+                DateFilterControls(
+                  value: _dateFilter,
+                  prefs: prefs,
+                  onChanged: (v) => setState(() {
+                    _dateFilter = v;
+                    _page = 1;
+                  }),
                 ),
                 TextButton.icon(
                   onPressed: _resetFilters,

@@ -9,6 +9,7 @@ import '../../core/utils/date_parse_utils.dart';
 import '../../core/widgets/app_dropdown.dart';
 import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_text_field.dart';
+import '../../core/widgets/date_filter_controls.dart';
 import '../../providers/material_state.dart';
 
 /// Advanced PDF Report Builder with editable Header/Footer, Party-wise Challan selector,
@@ -24,8 +25,10 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
   String _category = AppStrings.catAll;
   String _supplier = 'All Suppliers';
   String _challan = 'All Challans';
+  String _product = 'All Products';
   String _status = 'All Status';
-  DateTimeRange? _range;
+  String _sortBy = 'newest';
+  DateFilterValue _dateFilter = DateFilterValue.all;
 
   late TextEditingController _companyCtrl;
   late TextEditingController _titleCtrl;
@@ -87,32 +90,59 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
         ? _category
         : AppStrings.catAll;
 
+    final productOptions = state.items
+        .where((i) =>
+            (_supplier == 'All Suppliers' || i.supplierName == _supplier) &&
+            (safeCategory == AppStrings.catAll || i.category == safeCategory))
+        .map((i) => i.productName.trim().toUpperCase())
+        .where((p) => p.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    final safeProduct = productOptions.contains(_product) ? _product : 'All Products';
+
     final filtered = state.items.where((i) {
       if (safeCategory != AppStrings.catAll && i.category != safeCategory) return false;
       if (_supplier != 'All Suppliers' && i.supplierName != _supplier) return false;
       if (safeChallan != 'All Challans' && i.challanNo.trim() != safeChallan) return false;
+      if (safeProduct != 'All Products' && i.productName.trim().toUpperCase() != safeProduct) return false;
       if (_status != 'All Status' && i.paymentStatus != _status) return false;
-      if (_range != null) {
-        final d = DateParseUtils.dateOnly(i.date);
-        if (d.isBefore(DateParseUtils.dateOnly(_range!.start)) || d.isAfter(DateParseUtils.dateOnly(_range!.end))) {
-          return false;
-        }
-      }
+      if (!_dateFilter.matches(i.date)) return false;
       return true;
     }).toList()
       ..sort((a, b) {
-        final dc = DateParseUtils.dateOnly(b.date).compareTo(DateParseUtils.dateOnly(a.date));
-        if (dc != 0) return dc;
-        final cc = a.challanNo.trim().toLowerCase().compareTo(b.challanNo.trim().toLowerCase());
-        if (cc != 0) return cc;
-        final sc = a.supplierName.trim().toLowerCase().compareTo(b.supplierName.trim().toLowerCase());
-        if (sc != 0) return sc;
-        return (a.id ?? 0).compareTo(b.id ?? 0);
+        switch (_sortBy) {
+          case 'oldest':
+            return DateParseUtils.dateOnly(a.date).compareTo(DateParseUtils.dateOnly(b.date));
+          case 'challan_asc':
+            return a.challanNo.trim().toLowerCase().compareTo(b.challanNo.trim().toLowerCase());
+          case 'product_asc':
+            return a.productName.trim().toLowerCase().compareTo(b.productName.trim().toLowerCase());
+          case 'supplier_asc':
+            return a.supplierName.trim().toLowerCase().compareTo(b.supplierName.trim().toLowerCase());
+          case 'amount_desc':
+            return b.amount.compareTo(a.amount);
+          case 'newest':
+          default:
+            final dc = DateParseUtils.dateOnly(b.date).compareTo(DateParseUtils.dateOnly(a.date));
+            if (dc != 0) return dc;
+            final cc = a.challanNo.trim().toLowerCase().compareTo(b.challanNo.trim().toLowerCase());
+            if (cc != 0) return cc;
+            final sc = a.supplierName.trim().toLowerCase().compareTo(b.supplierName.trim().toLowerCase());
+            if (sc != 0) return sc;
+            return (a.id ?? 0).compareTo(b.id ?? 0);
+        }
       });
 
     final autoSubtitle = _subtitleCtrl.text.trim().isNotEmpty
         ? _subtitleCtrl.text.trim()
-        : '$_supplier • ${safeChallan == 'All Challans' ? 'All Challans' : 'Challan #$safeChallan'} • $_status';
+        : [
+            _supplier,
+            if (safeChallan != 'All Challans') 'Challan #$safeChallan',
+            if (safeProduct != 'All Products') safeProduct,
+            _status,
+            _dateFilter.label(),
+          ].join(' • ');
 
     return AppShortcutScope(
       bindings: AppShortcuts.merge([
@@ -180,6 +210,7 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
                   onChanged: (v) => setState(() {
                     _supplier = v ?? 'All Suppliers';
                     _challan = 'All Challans';
+                    _product = 'All Products';
                   }),
                 ),
                 const SizedBox(height: 10),
@@ -195,6 +226,17 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
                 ),
                 const SizedBox(height: 10),
                 AppDropdown<String>(
+                  label: 'Product Name',
+                  value: safeProduct,
+                  prefs: prefs,
+                  items: [
+                    const DropdownMenuItem(value: 'All Products', child: Text('All Products')),
+                    ...productOptions.map((p) => DropdownMenuItem(value: p, child: Text(p, overflow: TextOverflow.ellipsis))),
+                  ],
+                  onChanged: (v) => setState(() => _product = v ?? 'All Products'),
+                ),
+                const SizedBox(height: 10),
+                AppDropdown<String>(
                   label: AppStrings.colCategory,
                   value: safeCategory,
                   prefs: prefs,
@@ -202,7 +244,10 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
                     const DropdownMenuItem(value: AppStrings.catAll, child: Text('All Categories')),
                     ...supplierCategories.map((c) => DropdownMenuItem(value: c, child: Text(c))),
                   ],
-                  onChanged: (v) => setState(() => _category = v ?? AppStrings.catAll),
+                  onChanged: (v) => setState(() {
+                    _category = v ?? AppStrings.catAll;
+                    _product = 'All Products';
+                  }),
                 ),
                 const SizedBox(height: 10),
                 AppDropdown<String>(
@@ -218,13 +263,26 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
                   onChanged: (v) => setState(() => _status = v ?? 'All Status'),
                 ),
                 const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final p = await showDateRangePicker(context: context, firstDate: DateTime(2015), lastDate: DateTime(2050), initialDateRange: _range);
-                    if (p != null && mounted) setState(() => _range = p);
-                  },
-                  icon: const Icon(Icons.date_range_rounded, size: 16),
-                  label: Text(_range == null ? 'All Dates' : '${DateParseUtils.formatDmy(_range!.start)} → ${DateParseUtils.formatDmy(_range!.end)}'),
+                AppDropdown<String>(
+                  label: 'Sort By',
+                  value: _sortBy,
+                  prefs: prefs,
+                  items: const [
+                    DropdownMenuItem(value: 'newest', child: Text('Date (Newest First)')),
+                    DropdownMenuItem(value: 'oldest', child: Text('Date (Oldest First)')),
+                    DropdownMenuItem(value: 'challan_asc', child: Text('Challan No (A → Z)')),
+                    DropdownMenuItem(value: 'product_asc', child: Text('Product Name (A → Z)')),
+                    DropdownMenuItem(value: 'supplier_asc', child: Text('Supplier Name (A → Z)')),
+                    DropdownMenuItem(value: 'amount_desc', child: Text('Highest Amount')),
+                  ],
+                  onChanged: (v) => setState(() => _sortBy = v ?? 'newest'),
+                ),
+                const SizedBox(height: 10),
+                DateFilterControls(
+                  value: _dateFilter,
+                  prefs: prefs,
+                  compact: true,
+                  onChanged: (v) => setState(() => _dateFilter = v),
                 ),
                 const Divider(height: 24),
                 Text('Editable Header & Footer', style: TextStyle(fontSize: AppTheme.scaled(11.5, prefs, context), fontWeight: FontWeight.w700, color: accent)),
@@ -289,8 +347,10 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
                     _category = AppStrings.catAll;
                     _supplier = 'All Suppliers';
                     _challan = 'All Challans';
+                    _product = 'All Products';
                     _status = 'All Status';
-                    _range = null;
+                    _sortBy = 'newest';
+                    _dateFilter = DateFilterValue.all;
                     _companyCtrl.text = prefs.companyName;
                     _titleCtrl.text = 'Material Ledger Statement';
                     _subtitleCtrl.clear();
@@ -310,8 +370,8 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
               borderRadius: BorderRadius.circular(prefs.borderRadius),
               child: PdfPreview(
                 key: ValueKey(
-                  '$_productLedgerFormat|$_supplier|$safeChallan|$safeCategory|$_status|'
-                  '${_range?.start.toIso8601String()}|${_range?.end.toIso8601String()}|'
+                  '$_productLedgerFormat|$_supplier|$safeChallan|$safeProduct|$safeCategory|$_status|$_sortBy|'
+                  '${_dateFilter.cacheKey()}|'
                   '${_companyCtrl.text}|${_titleCtrl.text}|${_subtitleCtrl.text}|${_footerCtrl.text}|'
                   '$_groupChallan|$_showChallanSubtotals|$_showPaidDue|$_showSummary|$_showFooter|$_landscape|'
                   '${filtered.length}|${filtered.fold<double>(0.0, (s, i) => s + i.amount).toStringAsFixed(2)}',
