@@ -138,6 +138,54 @@ class LedgerState extends ChangeNotifier {
     return list;
   }
 
+  /// Finds existing challans matching [challanNo] (exact duplicate or similar, e.g. B-4410 vs 4410).
+  ({List<ChallanSummary> exact, List<ChallanSummary> similar}) findMatchingChallans(
+    String challanNo, {
+    String supplierName = '',
+    String? ignoreChallanNo,
+    String? ignoreSupplierName,
+  }) {
+    final raw = challanNo.trim().toLowerCase();
+    if (raw.isEmpty) return (exact: const [], similar: const []);
+
+    final alnum = raw.replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final digits = raw.replaceAll(RegExp(r'[^0-9]'), '').replaceFirst(RegExp(r'^0+'), '');
+    final supLower = supplierName.trim().toLowerCase();
+    final igNo = (ignoreChallanNo ?? '').trim().toLowerCase();
+    final igSup = (ignoreSupplierName ?? '').trim().toLowerCase();
+
+    final exact = <ChallanSummary>[];
+    final similar = <ChallanSummary>[];
+
+    for (final ch in challans) {
+      final chNo = ch.challanNo.trim().toLowerCase();
+      final chSup = ch.supplierName.trim().toLowerCase();
+      if (chNo.isEmpty) continue;
+      if (igNo.isNotEmpty && chNo == igNo && chSup == igSup) continue;
+
+      if (chNo == raw) {
+        if (supLower.isEmpty || chSup == supLower) {
+          exact.add(ch);
+        } else {
+          similar.add(ch);
+        }
+        continue;
+      }
+
+      final chAlnum = chNo.replaceAll(RegExp(r'[^a-z0-9]'), '');
+      final chDigits = chNo.replaceAll(RegExp(r'[^0-9]'), '').replaceFirst(RegExp(r'^0+'), '');
+      final matchesAlnum = alnum.isNotEmpty && chAlnum == alnum;
+      final matchesDigits = digits.length >= 3 && chDigits.isNotEmpty && chDigits == digits;
+      final matchesContains = alnum.length >= 3 && chAlnum.length >= 3 && (chAlnum.contains(alnum) || alnum.contains(chAlnum));
+
+      if (matchesAlnum || matchesDigits || matchesContains) {
+        similar.add(ch);
+      }
+    }
+
+    return (exact: exact, similar: similar);
+  }
+
   Future<void> saveMaterial(MaterialEntry entry) async {
     rememberEntryContext(date: entry.date, supplier: entry.supplierName);
     await _db.saveMaterial(entry);

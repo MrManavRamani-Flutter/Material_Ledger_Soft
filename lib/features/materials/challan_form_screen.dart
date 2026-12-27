@@ -109,6 +109,7 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
   late final TextEditingController _paidCtrl;
   final List<_ChallanItemDraft> _rows = [];
   bool _saving = false;
+  String _lastAlertedDuplicateKey = '';
 
   bool get _isEdit => widget.existing != null;
 
@@ -183,11 +184,77 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
     }
   }
 
+  String _formatChallanMatches(List<ChallanSummary> matches, String cur) {
+    return matches
+        .take(3)
+        .map((c) => '#${c.challanNo} (${c.supplierName.isEmpty ? "Direct" : c.supplierName} • ${DateFormat('dd-MM-yyyy').format(c.date)} • $cur${c.totalAmount.toStringAsFixed(2)})')
+        .join(', ');
+  }
+
+  void _checkChallanDuplicateAlert(LedgerState state) {
+    final no = _challanCtrl.text.trim();
+    if (no.isEmpty) {
+      _lastAlertedDuplicateKey = '';
+      return;
+    }
+    final matches = state.findMatchingChallans(
+      no,
+      supplierName: _supplier,
+      ignoreChallanNo: widget.existing?.challanNo,
+      ignoreSupplierName: widget.existing?.supplierName,
+    );
+    if (matches.exact.isEmpty && matches.similar.isEmpty) {
+      _lastAlertedDuplicateKey = '';
+      return;
+    }
+    final key = '${_supplier.trim().toLowerCase()}|${no.toLowerCase()}|${matches.exact.length}|${matches.similar.length}';
+    if (key == _lastAlertedDuplicateKey) return;
+    _lastAlertedDuplicateKey = key;
+    final cur = state.prefs.currencySymbol;
+    if (matches.exact.isNotEmpty) {
+      AppSnackBar.showWarning(
+        context,
+        message: 'Duplicate Challan! ${_formatChallanMatches(matches.exact, cur)} already exists.',
+      );
+    } else if (matches.similar.isNotEmpty) {
+      AppSnackBar.showWarning(
+        context,
+        message: 'Similar Challan found: ${_formatChallanMatches(matches.similar, cur)}',
+      );
+    }
+  }
+
   Future<void> _save(LedgerState state) async {
     final challanNo = _challanCtrl.text.trim();
     if (challanNo.isEmpty) {
       AppSnackBar.showWarning(context, message: 'Enter Challan Number.');
       return;
+    }
+    final matches = state.findMatchingChallans(
+      challanNo,
+      supplierName: _supplier,
+      ignoreChallanNo: widget.existing?.challanNo,
+      ignoreSupplierName: widget.existing?.supplierName,
+    );
+    final cur = state.prefs.currencySymbol;
+    if (matches.exact.isNotEmpty) {
+      AppSnackBar.showWarning(
+        context,
+        message: 'Duplicate Challan not allowed! Existing: ${_formatChallanMatches(matches.exact, cur)}',
+      );
+      return;
+    }
+    if (matches.similar.isNotEmpty) {
+      final proceed = await AppConfirmDialog.show(
+        context,
+        title: 'Similar Challan Number Found',
+        message: 'Challan #$challanNo looks similar to existing challan(s):\n${_formatChallanMatches(matches.similar, cur)}\n\nDo you still want to save?',
+        confirmLabel: 'Save Anyway',
+        confirmColor: Colors.amber.shade700,
+        icon: Icons.warning_amber_rounded,
+        prefs: state.prefs,
+      );
+      if (!proceed || !mounted) return;
     }
     final validRows = _rows.where((r) => r.productCtrl.text.trim().isNotEmpty && r.qty > 0).toList();
     if (validRows.isEmpty) {
@@ -512,7 +579,16 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                   ),
                   SizedBox(
                     width: 170,
-                    child: AppTextField(label: 'Challan No *', controller: _challanCtrl, prefs: prefs, hintText: 'e.g. 1662'),
+                    child: AppTextField(
+                      label: 'Challan No *',
+                      controller: _challanCtrl,
+                      prefs: prefs,
+                      hintText: 'e.g. 1662',
+                      onChanged: (_) {
+                        setState(() {});
+                        _checkChallanDuplicateAlert(state);
+                      },
+                    ),
                   ),
                   SizedBox(
                     width: 170,
@@ -526,6 +602,50 @@ class _ChallanFormScreenState extends State<ChallanFormScreen> {
                   ),
                 ],
               ),
+            ),
+            Builder(
+              builder: (context) {
+                final challanInput = _challanCtrl.text.trim();
+                if (challanInput.isEmpty) return const SizedBox.shrink();
+                final matches = state.findMatchingChallans(
+                  challanInput,
+                  supplierName: _supplier,
+                  ignoreChallanNo: widget.existing?.challanNo,
+                  ignoreSupplierName: widget.existing?.supplierName,
+                );
+                if (matches.exact.isEmpty && matches.similar.isEmpty) return const SizedBox.shrink();
+                final isExact = matches.exact.isNotEmpty;
+                final list = isExact ? matches.exact : matches.similar;
+                final bannerColor = isExact ? AppTheme.dangerRed : Colors.amber.shade700;
+                return Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: bannerColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(prefs.borderRadius),
+                    border: Border.all(color: bannerColor.withValues(alpha: 0.7)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(isExact ? Icons.error_outline_rounded : Icons.warning_amber_rounded, size: 17, color: bannerColor),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          isExact
+                              ? 'Duplicate Challan! ${_formatChallanMatches(list, cur)} already exists — duplicate entry is blocked.'
+                              : 'Similar Challan found: ${_formatChallanMatches(list, cur)}',
+                          style: TextStyle(
+                            fontSize: AppTheme.scaled(12, prefs, context),
+                            fontWeight: FontWeight.w700,
+                            color: bannerColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 8),
             ShortcutHintStrip(

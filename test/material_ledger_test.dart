@@ -365,4 +365,27 @@ void main() {
     expect(state.lastEntryDate, DateTime(2026, 12, 20));
     expect(state.lastEntrySupplier, 'BHAGWATI JARI');
   });
+
+  test('findMatchingChallans detects exact duplicates and similar challan numbers', () async {
+    final state = LedgerState();
+    await state.initialize();
+
+    // Seeded challan #4410 for BHAGWATI JARI
+    final exact = state.findMatchingChallans('4410', supplierName: 'BHAGWATI JARI');
+    expect(exact.exact.map((c) => c.challanNo), contains('4410'));
+
+    // Similar challan like B-4410 or 04410
+    final similar = state.findMatchingChallans('B-4410', supplierName: 'BHAGWATI JARI');
+    expect(similar.exact, isEmpty);
+    expect(similar.similar.map((c) => c.challanNo), contains('4410'));
+
+    // Editing the same challan ignores itself
+    final ignored = state.findMatchingChallans(
+      '4410',
+      supplierName: 'BHAGWATI JARI',
+      ignoreChallanNo: '4410',
+      ignoreSupplierName: 'BHAGWATI JARI',
+    );
+    expect(ignored.exact, isEmpty);
+  });
 }
