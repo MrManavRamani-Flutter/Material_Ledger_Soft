@@ -29,7 +29,11 @@ class SuppliersCatalogScreen extends StatefulWidget {
 
 class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
   int _tab = 0;
+  String _supplierCategoryFilter = AppStrings.catAll;
   String _productCategoryFilter = AppStrings.catAll;
+  String _productSupplierFilter = 'All Suppliers';
+  String _productUnitFilter = 'All Units';
+  String _productRateFilter = 'All Rates';
   final _searchCtrl = TextEditingController();
   final _searchFocus = FocusNode();
 
@@ -39,6 +43,23 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
     _searchFocus.dispose();
     super.dispose();
   }
+
+  void _resetProductFilters() {
+    setState(() {
+      _productCategoryFilter = AppStrings.catAll;
+      _productSupplierFilter = 'All Suppliers';
+      _productUnitFilter = 'All Units';
+      _productRateFilter = 'All Rates';
+      _searchCtrl.clear();
+    });
+  }
+
+  bool get _hasProductFilters =>
+      _productCategoryFilter != AppStrings.catAll ||
+      _productSupplierFilter != 'All Suppliers' ||
+      _productUnitFilter != 'All Units' ||
+      _productRateFilter != 'All Rates' ||
+      _searchCtrl.text.trim().isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -106,7 +127,7 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
             ),
           ],
           bottom: Wrap(
-            spacing: 12,
+            spacing: 10,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
@@ -118,12 +139,13 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
                 selected: {_tab},
                 onSelectionChanged: (v) => setState(() => _tab = v.first),
               ),
-              if (_tab == 1)
+              if (_tab == 0)
                 CategorySegmentedSelector(
-                  value: _productCategoryFilter,
+                  value: _supplierCategoryFilter,
                   includeAll: true,
-                  onChanged: (cat) => setState(() => _productCategoryFilter = cat),
+                  onChanged: (cat) => setState(() => _supplierCategoryFilter = cat),
                 ),
+              if (_tab == 1) ..._buildProductFilterControls(context, state, accent),
             ],
           ),
         ),
@@ -146,12 +168,109 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
     );
   }
 
+  List<Widget> _buildProductFilterControls(BuildContext context, LedgerState state, Color accent) {
+    final prefs = state.prefs;
+    final allProds = state.supplierProducts.where((sp) => sp.supplierName.trim().isNotEmpty).toList();
+    final supplierNames = <String>[
+      'All Suppliers',
+      ...{for (final sp in allProds) sp.supplierName.trim()}.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())),
+    ];
+    final unitOptions = <String>[
+      'All Units',
+      ...{
+        for (final sp in allProds)
+          if (sp.unit.trim().isNotEmpty) sp.unit.trim(),
+      }.toList()
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())),
+    ];
+    final activeSup = supplierNames.contains(_productSupplierFilter) ? _productSupplierFilter : 'All Suppliers';
+    final activeUnit = unitOptions.contains(_productUnitFilter) ? _productUnitFilter : 'All Units';
+
+    return [
+      CategorySegmentedSelector(
+        value: _productCategoryFilter,
+        includeAll: true,
+        onChanged: (cat) => setState(() => _productCategoryFilter = cat),
+      ),
+      SizedBox(
+        width: 175,
+        child: DropdownButtonFormField<String>(
+          key: ValueKey('sup_filter_$activeSup'),
+          initialValue: activeSup,
+          isExpanded: true,
+          decoration: const InputDecoration(
+            isDense: true,
+            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            prefixIcon: Icon(Icons.storefront_outlined, size: 15),
+          ),
+          items: supplierNames
+              .map((s) => DropdownMenuItem(value: s, child: Text(s, overflow: TextOverflow.ellipsis)))
+              .toList(),
+          onChanged: (v) {
+            if (v != null) setState(() => _productSupplierFilter = v);
+          },
+        ),
+      ),
+      SizedBox(
+        width: 130,
+        child: DropdownButtonFormField<String>(
+          key: ValueKey('unit_filter_$activeUnit'),
+          initialValue: activeUnit,
+          isExpanded: true,
+          decoration: const InputDecoration(
+            isDense: true,
+            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            prefixIcon: Icon(Icons.straighten_rounded, size: 15),
+          ),
+          items: unitOptions
+              .map((u) => DropdownMenuItem(value: u, child: Text(u, overflow: TextOverflow.ellipsis)))
+              .toList(),
+          onChanged: (v) {
+            if (v != null) setState(() => _productUnitFilter = v);
+          },
+        ),
+      ),
+      SizedBox(
+        width: 135,
+        child: DropdownButtonFormField<String>(
+          key: ValueKey('rate_filter_$_productRateFilter'),
+          initialValue: _productRateFilter,
+          isExpanded: true,
+          decoration: const InputDecoration(
+            isDense: true,
+            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            prefixIcon: Icon(Icons.currency_rupee_rounded, size: 15),
+          ),
+          items: const [
+            DropdownMenuItem(value: 'All Rates', child: Text('All Rates')),
+            DropdownMenuItem(value: 'Fixed (> ₹0)', child: Text('Fixed (> ₹0)')),
+            DropdownMenuItem(value: 'Zero (₹0)', child: Text('Zero (₹0)')),
+          ],
+          onChanged: (v) {
+            if (v != null) setState(() => _productRateFilter = v);
+          },
+        ),
+      ),
+      if (_hasProductFilters)
+        TextButton.icon(
+          onPressed: _resetProductFilters,
+          icon: Icon(Icons.filter_alt_off_rounded, size: 15, color: accent),
+          label: Text('Clear', style: TextStyle(color: accent, fontSize: AppTheme.scaled(12, prefs, context))),
+        ),
+    ];
+  }
+
   Widget _buildSuppliersExcel(BuildContext context, LedgerState state, Color accent) {
     final prefs = state.prefs;
     final q = _searchCtrl.text.trim().toLowerCase();
     final list = state.suppliers.where((s) {
+      final supCat = state.supplierPrimaryCategory(s.name);
+      if (_supplierCategoryFilter != AppStrings.catAll && supCat != _supplierCategoryFilter) return false;
       if (q.isEmpty) return true;
-      return s.name.toLowerCase().contains(q) || s.city.toLowerCase().contains(q) || s.phone.toLowerCase().contains(q);
+      return s.name.toLowerCase().contains(q) ||
+          s.city.toLowerCase().contains(q) ||
+          s.phone.toLowerCase().contains(q) ||
+          supCat.toLowerCase().contains(q);
     }).toList();
 
     return ExcelGridTable(
@@ -269,11 +388,24 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
     final list = state.supplierProducts.where((sp) {
       if (sp.supplierName.trim().isEmpty) return false;
       if (_productCategoryFilter != AppStrings.catAll && sp.category != _productCategoryFilter) return false;
+      if (_productSupplierFilter != 'All Suppliers' &&
+          sp.supplierName.trim().toLowerCase() != _productSupplierFilter.trim().toLowerCase()) {
+        return false;
+      }
+      if (_productUnitFilter != 'All Units' &&
+          sp.unit.trim().toLowerCase() != _productUnitFilter.trim().toLowerCase()) {
+        return false;
+      }
+      if (_productRateFilter == 'Zero (₹0)' && sp.rate > 0) return false;
+      if (_productRateFilter == 'Fixed (> ₹0)' && sp.rate <= 0) return false;
       if (q.isEmpty) return true;
       return sp.supplierName.toLowerCase().contains(q) ||
           sp.productName.toLowerCase().contains(q) ||
           sp.category.toLowerCase().contains(q) ||
-          sp.unit.toLowerCase().contains(q);
+          sp.unit.toLowerCase().contains(q) ||
+          (sp.mm > 0 && sp.mm.toString().contains(q)) ||
+          (sp.mtr > 0 && sp.mtr.toString().contains(q)) ||
+          CategorySpecs.formatRate(sp.rate).toLowerCase().contains(q);
     }).toList();
 
     final showMm = list.any((sp) => CategorySpecs.usesMm(sp.category) || sp.mm > 0);
@@ -281,7 +413,9 @@ class _SuppliersCatalogScreenState extends State<SuppliersCatalogScreen> {
 
     return ExcelGridTable(
       prefs: prefs,
-      emptyMessage: 'No supplier products added yet. Click a supplier to add their products.',
+      emptyMessage: _hasProductFilters
+          ? 'No products match the current search or filters.'
+          : 'No supplier products added yet. Click a supplier to add their products.',
       columns: [
         const ExcelColumn(label: '#', flex: 5, align: TextAlign.center),
         const ExcelColumn(label: AppStrings.colSupplier, flex: 18),

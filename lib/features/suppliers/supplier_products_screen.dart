@@ -6,10 +6,12 @@ import '../../core/constants/app_strings.dart';
 import '../../core/export/material_pdf_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/category_specs.dart';
+import '../../core/utils/uppercase_text_formatter.dart';
 import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_shortcuts.dart';
 import '../../core/widgets/app_snack_bar.dart';
 import '../../core/widgets/app_stat_chip.dart';
+import '../../core/widgets/category_segmented_selector.dart';
 import '../../core/widgets/excel_grid_table.dart';
 import '../../models/supplier_model.dart';
 import '../../providers/material_state.dart';
@@ -17,10 +19,43 @@ import 'supplier_form_screen.dart';
 import 'supplier_product_batch_screen.dart';
 
 /// Dedicated screen for a single Supplier: shows their info, stats, and all products
-/// linked to this supplier with ability to add/remove products directly for them.
-class SupplierProductsScreen extends StatelessWidget {
+/// linked to this supplier with search, filters, and ability to add/remove products directly.
+class SupplierProductsScreen extends StatefulWidget {
   final SupplierModel supplier;
   const SupplierProductsScreen({super.key, required this.supplier});
+
+  @override
+  State<SupplierProductsScreen> createState() => _SupplierProductsScreenState();
+}
+
+class _SupplierProductsScreenState extends State<SupplierProductsScreen> {
+  final _searchCtrl = TextEditingController();
+  final _searchFocus = FocusNode();
+  String _categoryFilter = AppStrings.catAll;
+  String _unitFilter = 'All Units';
+  String _rateFilter = 'All Rates';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  bool get _hasActiveFilters =>
+      _categoryFilter != AppStrings.catAll ||
+      _unitFilter != 'All Units' ||
+      _rateFilter != 'All Rates' ||
+      _searchCtrl.text.trim().isNotEmpty;
+
+  void _resetFilters() {
+    setState(() {
+      _categoryFilter = AppStrings.catAll;
+      _unitFilter = 'All Units';
+      _rateFilter = 'All Rates';
+      _searchCtrl.clear();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,10 +65,33 @@ class SupplierProductsScreen extends StatelessWidget {
     final cur = prefs.currencySymbol;
     final fmt = NumberFormat('#,##,##0.00');
 
-    final currentSup = state.suppliers.where((s) => s.id == supplier.id).firstOrNull ?? supplier;
-    final products = state.supplierProducts
+    final currentSup = state.suppliers.where((s) => s.id == widget.supplier.id).firstOrNull ?? widget.supplier;
+    final allProducts = state.supplierProducts
         .where((sp) => sp.supplierName.trim().toLowerCase() == currentSup.name.trim().toLowerCase())
         .toList();
+    final unitOptions = <String>[
+      'All Units',
+      ...{
+        for (final sp in allProducts)
+          if (sp.unit.trim().isNotEmpty) sp.unit.trim(),
+      }.toList()
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())),
+    ];
+    final activeUnit = unitOptions.contains(_unitFilter) ? _unitFilter : 'All Units';
+    final q = _searchCtrl.text.trim().toLowerCase();
+    final products = allProducts.where((sp) {
+      if (_categoryFilter != AppStrings.catAll && sp.category != _categoryFilter) return false;
+      if (activeUnit != 'All Units' && sp.unit.trim().toLowerCase() != activeUnit.toLowerCase()) return false;
+      if (_rateFilter == 'Zero (₹0)' && sp.rate > 0) return false;
+      if (_rateFilter == 'Fixed (> ₹0)' && sp.rate <= 0) return false;
+      if (q.isEmpty) return true;
+      return sp.productName.toLowerCase().contains(q) ||
+          sp.unit.toLowerCase().contains(q) ||
+          sp.category.toLowerCase().contains(q) ||
+          (sp.mm > 0 && sp.mm.toString().contains(q)) ||
+          (sp.mtr > 0 && sp.mtr.toString().contains(q)) ||
+          CategorySpecs.formatRate(sp.rate).toLowerCase().contains(q);
+    }).toList();
     final paid = state.supplierPaid(currentSup.name);
     final due = state.supplierPending(currentSup.name);
     final supItems = state.items
@@ -44,6 +102,7 @@ class SupplierProductsScreen extends StatelessWidget {
 
     return AppShortcutScope(
       bindings: AppShortcuts.merge([
+        AppShortcuts.action(prefs, ShortcutAction.search, () => _searchFocus.requestFocus()),
         AppShortcuts.action(
           prefs,
           ShortcutAction.newItem,
@@ -131,7 +190,12 @@ class SupplierProductsScreen extends StatelessWidget {
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  AppStatChip(label: 'Products', value: '${products.length}', color: accent, prefs: prefs),
+                  AppStatChip(
+                    label: 'Products',
+                    value: _hasActiveFilters ? '${products.length}/${allProducts.length}' : '${allProducts.length}',
+                    color: accent,
+                    prefs: prefs,
+                  ),
                   AppStatChip(label: 'Paid', value: '$cur${fmt.format(paid)}', color: AppTheme.successGreen, prefs: prefs),
                   AppStatChip(label: 'Due', value: '$cur${fmt.format(due)}', color: AppTheme.dangerRed, prefs: prefs),
                   if (currentSup.city.isNotEmpty) AppStatChip(label: 'City', value: currentSup.city, prefs: prefs),
@@ -140,7 +204,95 @@ class SupplierProductsScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppTheme.cardBg(context, prefs),
+                borderRadius: BorderRadius.circular(prefs.borderRadius),
+                border: Border.all(color: AppTheme.border(context, prefs)),
+              ),
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 240,
+                    child: TextField(
+                      controller: _searchCtrl,
+                      focusNode: _searchFocus,
+                      textCapitalization: TextCapitalization.characters,
+                      inputFormatters: const [UpperCaseTextFormatter()],
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        hintText: 'Search product, unit, MM... (${AppShortcuts.label(prefs, ShortcutAction.search)})',
+                        prefixIcon: const Icon(Icons.search_rounded, size: 16),
+                        suffixIcon: _searchCtrl.text.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.close_rounded, size: 15),
+                                onPressed: () => setState(() => _searchCtrl.clear()),
+                              )
+                            : null,
+                      ),
+                    ),
+                  ),
+                  CategorySegmentedSelector(
+                    value: _categoryFilter,
+                    includeAll: true,
+                    onChanged: (cat) => setState(() => _categoryFilter = cat),
+                  ),
+                  SizedBox(
+                    width: 135,
+                    child: DropdownButtonFormField<String>(
+                      key: ValueKey('sp_unit_$activeUnit'),
+                      initialValue: activeUnit,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        prefixIcon: Icon(Icons.straighten_rounded, size: 15),
+                      ),
+                      items: unitOptions
+                          .map((u) => DropdownMenuItem(value: u, child: Text(u, overflow: TextOverflow.ellipsis)))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) setState(() => _unitFilter = v);
+                      },
+                    ),
+                  ),
+                  SizedBox(
+                    width: 140,
+                    child: DropdownButtonFormField<String>(
+                      key: ValueKey('sp_rate_$_rateFilter'),
+                      initialValue: _rateFilter,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        prefixIcon: Icon(Icons.currency_rupee_rounded, size: 15),
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: 'All Rates', child: Text('All Rates')),
+                        DropdownMenuItem(value: 'Fixed (> ₹0)', child: Text('Fixed (> ₹0)')),
+                        DropdownMenuItem(value: 'Zero (₹0)', child: Text('Zero (₹0)')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setState(() => _rateFilter = v);
+                      },
+                    ),
+                  ),
+                  if (_hasActiveFilters)
+                    TextButton.icon(
+                      onPressed: _resetFilters,
+                      icon: Icon(Icons.filter_alt_off_rounded, size: 15, color: accent),
+                      label: Text('Clear', style: TextStyle(color: accent, fontSize: AppTheme.scaled(12, prefs, context))),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
             Expanded(
               child: Container(
                 clipBehavior: Clip.antiAlias,
@@ -151,7 +303,9 @@ class SupplierProductsScreen extends StatelessWidget {
                 ),
                 child: ExcelGridTable(
                   prefs: prefs,
-                  emptyMessage: 'No products added for ${currentSup.name} yet. Click "Add Products" above.',
+                  emptyMessage: _hasActiveFilters
+                      ? 'No products match the current search or filters.'
+                      : 'No products added for ${currentSup.name} yet. Click "Add Products" above.',
                   columns: [
                     const ExcelColumn(label: '#', flex: 5, align: TextAlign.center),
                     const ExcelColumn(label: AppStrings.colCategory, flex: 14),
