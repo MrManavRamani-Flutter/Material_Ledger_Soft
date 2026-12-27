@@ -108,7 +108,14 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     setState(() => _busy = true);
     try {
       await state.restoreBackupJson(_pendingJson!, merge: merge);
-      if (mounted) AppSnackBar.showSuccess(context, message: AppStrings.msgRestored);
+      if (mounted) {
+        setState(() {
+          _pendingJson = null;
+          _preview = null;
+          _selectedName = '';
+        });
+        AppSnackBar.showSuccess(context, message: AppStrings.msgRestored);
+      }
     } catch (e) {
       if (mounted) AppSnackBar.showError(context, message: 'Restore failed: $e');
     } finally {

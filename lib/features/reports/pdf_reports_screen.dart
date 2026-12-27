@@ -309,6 +309,13 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(prefs.borderRadius),
               child: PdfPreview(
+                key: ValueKey(
+                  '$_productLedgerFormat|$_supplier|$safeChallan|$safeCategory|$_status|'
+                  '${_range?.start.toIso8601String()}|${_range?.end.toIso8601String()}|'
+                  '${_companyCtrl.text}|${_titleCtrl.text}|${_subtitleCtrl.text}|${_footerCtrl.text}|'
+                  '$_groupChallan|$_showChallanSubtotals|$_showPaidDue|$_showSummary|$_showFooter|$_landscape|'
+                  '${filtered.length}|${filtered.fold<double>(0.0, (s, i) => s + i.amount).toStringAsFixed(2)}',
+                ),
                 canChangeOrientation: false,
                 canChangePageFormat: false,
                 build: (_) => _productLedgerFormat

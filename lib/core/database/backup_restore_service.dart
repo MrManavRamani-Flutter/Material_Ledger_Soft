@@ -88,6 +88,7 @@ class BackupRestoreService {
       final suppliers = await readFirst([DbTables.suppliers]);
       final sp = await readFirst([DbTables.supplierProducts]);
       final settingsRows = await readFirst([DbTables.settings, BackupKeys.legacySettings]);
+      final trashRows = await readFirst([DbTables.trash]);
 
       final payload = {
         BackupKeys.app: 'Material Ledger',
@@ -97,6 +98,7 @@ class BackupRestoreService {
         BackupKeys.materialProducts: products,
         BackupKeys.suppliers: suppliers,
         BackupKeys.supplierProducts: sp,
+        if (trashRows.isNotEmpty) BackupKeys.trash: trashRows,
         if (settingsRows.isNotEmpty) BackupKeys.settings: settingsRows.first,
       };
       return const JsonEncoder.withIndent('  ').convert(payload);

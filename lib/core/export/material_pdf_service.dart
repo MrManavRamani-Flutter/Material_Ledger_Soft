@@ -436,6 +436,7 @@ abstract final class MaterialPdfService {
               const Divider(height: 1),
               Expanded(
                 child: PdfPreview(
+                  key: ValueKey('$title|$subtitle|$productLedger|$partyName|${items.length}|${items.fold<double>(0.0, (s, i) => s + i.amount).toStringAsFixed(2)}'),
                   canChangeOrientation: false,
                   canChangePageFormat: false,
                   build: (_) => productLedger
