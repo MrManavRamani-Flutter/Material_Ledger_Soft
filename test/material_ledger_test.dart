@@ -388,4 +388,15 @@ void main() {
     );
     expect(ignored.exact, isEmpty);
   });
+
+  test('Backup export succeeds when soft-deleted TrashEntry items exist', () async {
+    final state = LedgerState();
+    await state.initialize();
+    final first = state.items.first;
+    await state.deleteMaterial(first);
+    expect(state.trash, isNotEmpty);
+
+    final jsonStr = await state.backupService.exportBackupJson();
+    expect(jsonStr, contains(first.productName));
+  });
 }

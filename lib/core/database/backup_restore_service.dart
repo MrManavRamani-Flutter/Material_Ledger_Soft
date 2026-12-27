@@ -56,7 +56,7 @@ class BackupRestoreService {
       BackupKeys.suppliers: suppliers.map((e) => e.toMap()).toList(),
       BackupKeys.supplierProducts: sp.map((e) => e.toMap()).toList(),
       BackupKeys.settings: prefs.toMap(),
-      BackupKeys.trash: trash,
+      BackupKeys.trash: trash.map((e) => e.toMap()).toList(),
       BackupKeys.auth: authRows
           .where((r) => r[AuthCols.key] != 'auth_session_v1')
           .map((e) => Map<String, dynamic>.from(e))
